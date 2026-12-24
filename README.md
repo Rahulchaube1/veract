@@ -88,18 +88,34 @@ Reproducible locally with `npm run bench` (Node v22.23.5, `NODE_ENV=production`,
 
 ---
 
-## Installation
+## Installation & Live CDNs
 
 ```bash
-# npm (once published)
-npm install veractjs
-
-# Direct from GitHub (works right now!)
+# Direct from GitHub (works now!)
 npm install github:Rahulchaube1/veract
 
-# JSR (Deno / Bun / Node)
-npx jsr add @rahulchaube1/veract
+# GitHub Packages (published @rahulchaube1/veract@1.0.0)
+npm install @rahulchaube1/veract --registry=https://npm.pkg.github.com
+
+# Zero-build Browser ESM via jsDelivr Global CDN (works now!)
+# https://cdn.jsdelivr.net/gh/Rahulchaube1/veract@v1.0.0/site/veract.js
+
+# Zero-build Browser ESM via esm.sh Global CDN (works now!)
+# https://esm.sh/gh/Rahulchaube1/veract@v1.0.0/site/veract.js
 ```
+
+```html
+<!-- Drop directly into any HTML page with zero bundler -->
+<script type="module">
+  import { signal, h, mount } from 'https://cdn.jsdelivr.net/gh/Rahulchaube1/veract@v1.0.0/site/veract.js';
+  const count = signal(0);
+  mount(() => h('button', { onClick: () => count.update((n) => n + 1) }, 'Count: ', count), document.body);
+</script>
+```
+
+- **Live Playground (Vercel):** https://veract-xi.vercel.app
+- **Live Playground Mirror (GitHub Pages):** https://rahulchaube1.github.io/veract/
+- **GitHub Packages:** https://github.com/Rahulchaube1/veract/packages
 
 For TSX/JSX support in `tsconfig.json`:
 ```json
