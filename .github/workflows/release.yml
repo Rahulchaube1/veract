@@ -3,6 +3,7 @@ name: Publish Package
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,10 +22,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck && npm run build && npm test
       - name: Publish to npm (when NPM_TOKEN secret is configured)
-        if: ${{ secrets.NPM_TOKEN != '' }}
-        run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            npm publish --provenance --access public
+          else
+            echo "Skipping npmjs.org publish (set NPM_TOKEN repo secret to enable)."
+          fi
 
   publish-github-packages:
     runs-on: ubuntu-latest
