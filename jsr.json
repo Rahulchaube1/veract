@@ -1,0 +1,19 @@
+{
+  "name": "@rahulchaube1/veract",
+  "version": "1.0.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./ssr": "./src/ssr.ts",
+    "./verify": "./src/verify.ts"
+  },
+  "publish": {
+    "include": [
+      "src/**/*.ts",
+      "assets/**/*",
+      "README.md",
+      "LICENSE"
+    ]
+  }
+}

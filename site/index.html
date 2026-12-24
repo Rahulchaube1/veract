@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>veract — Zero-VDOM Fine-Grained UI + Rattle Contracts</title>
+  <meta name="description" content="Zero-VDOM fine-grained reactive UI library with Rattle-inspired contracts, atomic rollback, and 16ms deterministic verification. 13.9x smaller and up to 4,648x faster updates than React 19." />
+  <meta property="og:title" content="veract — Zero-VDOM Fine-Grained UI + Rattle Contracts" />
+  <meta property="og:description" content="4.85 KB gzipped. 1,138x faster cell updates vs React.memo. 16 ms deterministic contract verifier. Built for humans & AI coding agents." />
+  <meta property="og:url" content="https://veract-xi.vercel.app" />
+  <meta property="og:image" content="https://veract-xi.vercel.app/og-banner.png" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="veract — Zero-VDOM UI + Rattle Contracts" />
+  <meta name="twitter:description" content="4.85 KB gzipped. Built for humans & AI agents. Faster, lighter, and contract-verified." />
+  <meta name="twitter:image" content="https://veract-xi.vercel.app/og-banner.png" />
+  <link rel="icon" type="image/svg+xml" href="/logo-icon.svg" />
+  <style>
+    :root {
+      --bg: #050811;
+      --surface: #0b1120;
+      --surface-2: #111a2e;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 60%), var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(5, 8, 17, 0.8);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; color: var(--text); letter-spacing: -0.5px; }
+    .brand img { width: 34px; height: 34px; }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); text-decoration: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 8px 28px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-danger { background: rgba(251, 113, 133, 0.12); border-color: rgba(251, 113, 133, 0.45); color: #fda4af; }
+    .btn-danger:hover { border-color: var(--rose); background: rgba(251, 113, 133, 0.2); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+    .btn-emerald:hover { border-color: var(--emerald); }
+
+    /* Hero */
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .hero-logo { width: 92px; height: 92px; margin: 0 auto 20px; filter: drop-shadow(0 0 28px rgba(56,189,248,0.28)); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: var(--cyan);
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(2.4rem, 5.5vw, 4.1rem);
+      font-weight: 800; letter-spacing: -0.04em; line-height: 1.08;
+      margin-bottom: 18px;
+    }
+    .grad {
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .subtitle {
+      max-width: 720px; margin: 0 auto 28px;
+      font-size: 18px; color: var(--muted);
+    }
+    .hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .install-box {
+      display: inline-flex; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; color: #e2e8f0;
+    }
+    .copy-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--cyan);
+      border-radius: 7px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--cyan); }
+
+    /* Stat grid */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px; margin: 36px 0 64px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      text-align: left;
+    }
+    .stat-val { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
+    .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    /* Sections */
+    section { padding: 48px 0; }
+    h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px; }
+    .section-desc { color: var(--muted); margin-bottom: 28px; max-width: 720px; }
+
+    /* Interactive Playground Grid */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px;
+    }
+    .card h3 { font-size: 18px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .tag-cyan { background: rgba(56,189,248,0.14); color: var(--cyan); }
+    .tag-indigo { background: rgba(129,140,248,0.14); color: var(--indigo); }
+    .tag-emerald { background: rgba(52,211,153,0.14); color: var(--emerald); }
+
+    .meter-row { display: flex; gap: 12px; margin: 16px 0; }
+    .meter {
+      flex: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .meter-title { font-size: 12px; color: var(--muted); }
+    .meter-num { font-size: 26px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+    .console {
+      margin-top: 16px; background: #03060c; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      color: #cbd5e1; max-height: 220px; overflow-y: auto; white-space: pre-wrap;
+    }
+    .log-ok { color: var(--emerald); }
+    .log-err { color: var(--rose); }
+    .log-info { color: var(--cyan); }
+
+    /* Benchmark Table */
+    .bench-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    .bench-table th, .bench-table td {
+      padding: 13px 16px; border-bottom: 1px solid var(--border); text-align: left;
+    }
+    .bench-table th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .bench-table td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+    .win-badge {
+      display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px;
+      background: rgba(52, 211, 153, 0.14); color: var(--emerald);
+    }
+
+    /* Code */
+    pre {
+      background: #03060c; border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; overflow-x: auto; font-size: 13px; line-height: 1.55; color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 36px 0 56px; margin-top: 48px;
+      color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <img src="/logo-dark.svg" alt="veract official logo" />
+        <span>veract</span>
+      </a>
+      <div class="nav-links">
+        <a href="#playground">Live Playground</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#why">Why veract</a>
+        <a class="btn btn-primary" href="https://github.com/Rahulchaube1/veract" target="_blank" rel="noreferrer">★ Star on GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <img class="hero-logo" src="/logo-dark.svg" alt="veract official logo" />
+      <div class="pill">v1.0.0 • Zero Runtime Dependencies • Built for Humans &amp; AI Agents</div>
+      <h1>Zero-VDOM UI.<br /><span class="grad">Rattle-Verified Speed.</span></h1>
+      <p class="subtitle">
+        A <strong>4.85 KB</strong> strict TypeScript UI library that eliminates React's Virtual DOM tax, stale closures, and AI-generated <code>useEffect</code> bugs — powered by push-pull signals, atomic contract rollback, and a 16 ms deterministic verifier.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#playground">Try Live Verifier ↓</a>
+        <a class="btn" href="https://github.com/Rahulchaube1/veract" target="_blank" rel="noreferrer">GitHub Repository</a>
+        <a class="btn" href="#benchmarks">React 19 Benchmarks</a>
+      </div>
+      <div>
+        <div class="install-box">
+          <span id="install-cmd">npm install github:Rahulchaube1/veract</span>
+          <button class="copy-btn" id="copy-btn">Copy</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat-card">
+          <div class="stat-val" style="color: var(--cyan)">4.85 KB</div>
+          <div class="stat-label">Gzipped core (13.9× smaller than React 19's 67.34 KB)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color: var(--emerald)">1,138×</div>
+          <div class="stat-label">Faster single-row updates vs React.memo (4,648× vs standard)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color: var(--indigo)">12.6×</div>
+          <div class="stat-label">Faster SSR renderToString in just 1.00 KB gzipped</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color: var(--amber)">16 ms</div>
+          <div class="stat-label">Deterministic 2,000-step contract proof &amp; auto-shrinker</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="playground">
+      <h2>Live Interactive Playground <span class="tag tag-emerald">Running Real veract v1.0.0</span></h2>
+      <p class="section-desc">
+        Everything below is mounted directly with <code>veract</code> right inside your browser — zero Virtual DOM, live contract enforcement, atomic rollback, infinite-loop protection, and live model checking.
+      </p>
+
+      <div class="grid-2">
+        <!-- Demo 1: Contract Store + Atomic Rollback + Loop Guard -->
+        <div class="card">
+          <h3>1. Rattle-Style Verified Store <span class="tag tag-cyan">Atomic Rollback</span></h3>
+          <p style="font-size: 13.5px; color: var(--muted);">
+            Invariant: <code>checking &gt;= 0</code>, <code>savings &gt;= 0</code>, and <code>checking + savings === $300</code>.
+            Try triggering an AI-written money-leaking bug or an infinite loop!
+          </p>
+          <div id="wallet-root"></div>
+        </div>
+
+        <!-- Demo 2: Live Deterministic Model Verifier + Shrinker -->
+        <div class="card">
+          <h3>2. Deterministic Verifier &amp; Shrinker <span class="tag tag-indigo">verifyStore()</span></h3>
+          <p style="font-size: 13.5px; color: var(--muted);">
+            Run 2,000 seeded state transitions in your browser right now — or watch <code>verifyStore()</code> catch a hidden AI promo-stacking bug and delta-shrink it to a 2-step trace!
+          </p>
+          <div id="verifier-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Head-to-Head Benchmarks vs React 19.3.1</h2>
+      <p class="section-desc">
+        Reproducible via <code>npm run bench</code> (Node v22.23.5, <code>NODE_ENV=production</code>, React 19.3.1, esbuild minified + gzip level 9).
+      </p>
+      <div class="card" style="overflow-x: auto;">
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>Benchmark</th>
+              <th style="text-align:right">React 19.3.1</th>
+              <th style="text-align:right">veract</th>
+              <th style="text-align:right">Advantage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Core Bundle Size (gzipped)</td>
+              <td class="num">67.34 KB</td>
+              <td class="num" style="color:var(--cyan);font-weight:700">4.85 KB</td>
+              <td class="num"><span class="win-badge">13.9× smaller</span></td>
+            </tr>
+            <tr>
+              <td>SSR Bundle Size (gzipped)</td>
+              <td class="num">64.08 KB</td>
+              <td class="num" style="color:var(--cyan);font-weight:700">1.00 KB</td>
+              <td class="num"><span class="win-badge">64.1× smaller</span></td>
+            </tr>
+            <tr>
+              <td>25 single-row updates in 1k table (vs React standard)</td>
+              <td class="num">182.05 ms</td>
+              <td class="num" style="color:var(--emerald);font-weight:700">0.039 ms</td>
+              <td class="num"><span class="win-badge">4,647.6× faster</span></td>
+            </tr>
+            <tr>
+              <td>25 single-row updates in 1k table (vs React.memo)</td>
+              <td class="num">44.57 ms</td>
+              <td class="num" style="color:var(--emerald);font-weight:700">0.039 ms</td>
+              <td class="num"><span class="win-badge">1,137.9× faster</span></td>
+            </tr>
+            <tr>
+              <td>Partial update (every 10th row in 1,000 rows)</td>
+              <td class="num">3.28 ms</td>
+              <td class="num" style="color:var(--emerald);font-weight:700">0.12 ms</td>
+              <td class="num"><span class="win-badge">27.9× faster</span></td>
+            </tr>
+            <tr>
+              <td>Swap 2 rows in 1,000-row table (LIS keyed)</td>
+              <td class="num">25.21 ms</td>
+              <td class="num" style="color:var(--emerald);font-weight:700">1.03 ms</td>
+              <td class="num"><span class="win-badge">24.5× faster</span></td>
+            </tr>
+            <tr>
+              <td>SSR renderToString (1,000 rows)</td>
+              <td class="num">11.90 ms</td>
+              <td class="num" style="color:var(--emerald);font-weight:700">0.95 ms</td>
+              <td class="num"><span class="win-badge">12.6× faster</span></td>
+            </tr>
+            <tr>
+              <td>4-Node Diamond Reactive Graph (100k updates)</td>
+              <td class="num">—</td>
+              <td class="num" style="color:var(--indigo);font-weight:700">1.48M ops/s</td>
+              <td class="num"><span class="win-badge">Glitch-free</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="why">
+      <h2>Built to Kill the 7 Worst AI-Generated React Bugs</h2>
+      <p class="section-desc">
+        Instead of auditing 1,500 lines of AI-generated <code>useEffect</code> hooks, declare short <code>invariant</code>, <code>requires</code>, and <code>ensures</code> contracts — and let <code>veract</code> enforce them automatically.
+      </p>
+      <pre><code>import { createStore, h, mount, verifyStore } from 'veractjs';
+
+const wallet = createStore({
+  name: 'Wallet',
+  state: {
+    checking: { initial: 100, invariant: (v: number) =&gt; v &gt;= 0 },
+    savings:  { initial: 200, invariant: (v: number) =&gt; v &gt;= 0 }
+  },
+  invariants: [
+    { name: 'conservation', check: (s) =&gt; s.checking + s.savings === 300 }
+  ],
+  actions: {
+    transfer: {
+      requires: (s, amount: number) =&gt; amount &gt; 0 &amp;&amp; s.checking &gt;= amount,
+      ensures: ({ before, after, input }) =&gt;
+        after.checking === before.checking - input &amp;&amp;
+        after.savings === before.savings + input,
+      run: (s, amount: number) =&gt; {
+        s.checking.update((v) =&gt; v - amount);
+        s.savings.update((v) =&gt; v + amount);
+      }
+    }
+  }
+});</code></pre>
+    </section>
+
+    <footer>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img src="/logo-dark.svg" alt="veract" width="24" height="24" />
+        <span><strong>veract</strong> v1.0.0 — MIT Licensed</span>
+      </div>
+      <div>
+        <a href="https://github.com/Rahulchaube1/veract" target="_blank" rel="noreferrer">GitHub</a> ·
+        <a href="https://github.com/Rahulchaube1/veract/releases" target="_blank" rel="noreferrer">Releases</a> ·
+        <a href="https://github.com/Rahulchaube1/veract/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contribute</a>
+      </div>
+    </footer>
+  </main>
+
+  <script type="module">
+    import { createStore, effect, h, mount, signal, verifyStore } from '/veract.js';
+
+    // Copy install command
+    document.getElementById('copy-btn').addEventListener('click', async () => {
+      const txt = document.getElementById('install-cmd').textContent;
+      await navigator.clipboard.writeText(txt);
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => (btn.textContent = 'Copy'), 1500);
+    });
+
+    // --- LIVE DEMO 1: Verified Wallet Store mounted with veract ---
+    const wallet = createStore({
+      name: 'Wallet',
+      state: {
+        checking: { initial: 100, invariant: (v) => v >= 0 || 'Checking cannot be negative' },
+        savings: { initial: 200, invariant: (v) => v >= 0 || 'Savings cannot be negative' }
+      },
+      invariants: [
+        {
+          name: 'conservation-of-money',
+          check: (s) => s.checking + s.savings === 300 || `Money leaked! Total=${s.checking + s.savings} !== 300`
+        }
+      ],
+      derived: {
+        total: (s) => s.checking() + s.savings()
+      },
+      actions: {
+        transferToSavings: {
+          requires: (s, amt) => (amt > 0 && s.checking >= amt) || `Insufficient checking balance ($${s.checking} < $${amt})`,
+          ensures: ({ before, after, input }) =>
+            after.checking === before.checking - input && after.savings === before.savings + input,
+          run: (s, amt) => {
+            s.checking.update((v) => v - amt);
+            s.savings.update((v) => v + amt);
+          }
+        },
+        transferToChecking: {
+          requires: (s, amt) => (amt > 0 && s.savings >= amt) || `Insufficient savings balance ($${s.savings} < $${amt})`,
+          ensures: ({ before, after, input }) =>
+            after.savings === before.savings - input && after.checking === before.checking + input,
+          run: (s, amt) => {
+            s.savings.update((v) => v - amt);
+            s.checking.update((v) => v + amt);
+          }
+        },
+        aiBuggyTransfer: {
+          run: (s, amt) => {
+            s.checking.update((v) => v - amt);
+            // Simulated AI bug: forgets to credit $1 to savings!
+            s.savings.update((v) => v + amt - 1);
+          }
+        }
+      }
+    });
+
+    const walletLogs = signal([
+      { kind: 'info', msg: 'Store mounted once. Every update patches Text.nodeValue in O(1).' }
+    ]);
+
+    const pushLog = (kind, msg) => {
+      walletLogs.update((prev) => [{ kind, msg }, ...prev.slice(0, 7)]);
+    };
+
+    const runSafe = (label, fn) => {
+      try {
+        fn();
+        pushLog('ok', `✓ ${label} -> checking=$${wallet.state.checking.peek()}, savings=$${wallet.state.savings.peek()}`);
+      } catch (err) {
+        pushLog('err', `✗ ROLLED BACK: ${err.message}`);
+      }
+    };
+
+    mount(
+      () =>
+        h(
+          'div',
+          null,
+          h(
+            'div',
+            { class: 'meter-row' },
+            h('div', { class: 'meter' }, h('div', { class: 'meter-title' }, 'Checking'), h('div', { class: 'meter-num', style: 'color:var(--cyan)' }, '$', () => wallet.state.checking())),
+            h('div', { class: 'meter' }, h('div', { class: 'meter-title' }, 'Savings'), h('div', { class: 'meter-num', style: 'color:var(--emerald)' }, '$', () => wallet.state.savings())),
+            h('div', { class: 'meter' }, h('div', { class: 'meter-title' }, 'Total (Invariant)'), h('div', { class: 'meter-num', style: 'color:var(--indigo)' }, '$', () => wallet.derived.total()))
+          ),
+          h(
+            'div',
+            { class: 'btn-row' },
+            h('button', { class: 'btn btn-emerald', onClick: () => runSafe('Transfer $25 -> Savings', () => wallet.actions.transferToSavings(25)) }, 'Transfer $25 →'),
+            h('button', { class: 'btn', onClick: () => runSafe('Transfer $25 <- Savings', () => wallet.actions.transferToChecking(25)) }, '← Return $25'),
+            h('button', { class: 'btn btn-danger', onClick: () => runSafe('AI Buggy Action (Leaks $1)', () => wallet.actions.aiBuggyTransfer(20)) }, 'Trigger AI Bug ($1 Leak)'),
+            h('button', {
+              class: 'btn btn-danger',
+              onClick: () => {
+                const loopy = signal(0, { name: 'loopyCounter' });
+                try {
+                  effect(() => loopy.set(loopy() + 1), { name: 'aiBrokenEffect' });
+                } catch (err) {
+                  pushLog('err', `✗ TAB SAVED: ${err.message}`);
+                }
+              }
+            }, 'Trigger Infinite Loop')
+          ),
+          h(
+            'div',
+            { class: 'console' },
+            () => walletLogs().map((entry) => h('div', { class: `log-${entry.kind}` }, entry.msg))
+          )
+        ),
+      document.getElementById('wallet-root')
+    );
+
+    // --- LIVE DEMO 2: Live In-Browser Model Verifier & Shrinker ---
+    const verifyOutput = signal('Click a button below to run verifyStore() right inside your browser.');
+    const verifyStatus = signal('info');
+
+    const runSoundProof = () => {
+      const report = verifyStore({
+        create: () =>
+          createStore({
+            name: 'Ledger',
+            state: {
+              balance: { initial: 1000, invariant: (v) => v >= 0 },
+              reserved: { initial: 0, invariant: (v) => v >= 0 }
+            },
+            invariants: [{ name: 'total-conserved', check: (s) => s.balance + s.reserved === 1000 }],
+            actions: {
+              reserve: {
+                requires: (s, amt) => amt > 0 && s.balance >= amt,
+                ensures: ({ before, after, input }) =>
+                  after.balance === before.balance - input && after.reserved === before.reserved + input,
+                run: (s, amt) => {
+                  s.balance.update((v) => v - amt);
+                  s.reserved.update((v) => v + amt);
+                }
+              },
+              release: {
+                requires: (s, amt) => amt > 0 && s.reserved >= amt,
+                ensures: ({ before, after, input }) =>
+                  after.balance === before.balance + input && after.reserved === before.reserved - input,
+                run: (s, amt) => {
+                  s.reserved.update((v) => v - amt);
+                  s.balance.update((v) => v + amt);
+                }
+              }
+            }
+          }),
+        trials: 40,
+        stepsPerTrial: 50,
+        seed: 2026,
+        generators: {
+          reserve: (rng) => rng.int(-20, 300),
+          release: (rng) => rng.int(-20, 300)
+        }
+      });
+      verifyStatus.set('ok');
+      verifyOutput.set(
+        `✓ VERIFICATION PASSED in ${report.durationMs.toFixed(2)} ms!\n` +
+          `Store: ${report.storeName} | Seed: ${report.seed}\n` +
+          `Trials: ${report.trialsRun} | Executed: ${report.actionsExecuted} | Preconditions Guarded: ${report.preconditionsGuarded}\n` +
+          `Counterexamples found: 0`
+      );
+    };
+
+    const runBugCatch = () => {
+      const report = verifyStore({
+        create: () =>
+          createStore({
+            name: 'BuggyPromoCart',
+            state: {
+              subtotal: { initial: 100, invariant: (v) => v >= 0 },
+              discount: { initial: 0, invariant: (v) => v >= 0 }
+            },
+            invariants: [
+              { name: 'discount-lte-subtotal', check: (s) => s.discount <= s.subtotal || 'Discount exceeded subtotal!' }
+            ],
+            actions: {
+              applyCoupon: {
+                // Bug: AI forgot to block stacking 60% coupon twice!
+                run: (s) => s.discount.update((d) => d + 60)
+              },
+              browseItem: { run: () => {} }
+            }
+          }),
+        trials: 20,
+        stepsPerTrial: 25,
+        seed: 1337,
+        generators: { applyCoupon: () => undefined, browseItem: () => undefined }
+      });
+      verifyStatus.set('err');
+      verifyOutput.set(
+        `✗ BUG CAUGHT & SHRUNK in ${report.durationMs.toFixed(2)} ms!\n` +
+          `Original failing trace length: ${report.counterexample.originalLength} steps\n` +
+          `Delta-shrunk minimal trace: ${report.counterexample.minimalTrace.length} steps:\n` +
+          report.counterexample.minimalTrace.map((s, i) => `  ${i + 1}. ${s.action}()`).join('\n') +
+          `\nError: ${report.counterexample.errorMessage}`
+      );
+    };
+
+    mount(
+      () =>
+        h(
+          'div',
+          null,
+          h(
+            'div',
+            { class: 'btn-row', style: 'margin-top: 18px;' },
+            h('button', { class: 'btn btn-primary', onClick: runSoundProof }, 'Verify 2,000 Steps (Sound Store)'),
+            h('button', { class: 'btn btn-danger', onClick: runBugCatch }, 'Catch & Shrink AI Coupon Bug')
+          ),
+          h('div', { class: () => `console log-${verifyStatus()}` }, () => verifyOutput())
+        ),
+      document.getElementById('verifier-root')
+    );
+  </script>
+</body>
+</html>

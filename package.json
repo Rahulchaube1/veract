@@ -1,0 +1,82 @@
+{
+  "name": "veractjs",
+  "version": "1.0.0",
+  "description": "Zero-VDOM fine-grained reactive UI library with Rattle-inspired contracts, deterministic verification, and AI-safe primitives. 13.9x smaller and up to 4,600x faster updates than React 19.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./jsx-runtime": {
+      "types": "./dist/jsx-runtime.d.ts",
+      "import": "./dist/jsx-runtime.js"
+    },
+    "./jsx-dev-runtime": {
+      "types": "./dist/jsx-runtime.d.ts",
+      "import": "./dist/jsx-runtime.js"
+    },
+    "./ssr": {
+      "types": "./dist/ssr.d.ts",
+      "import": "./dist/ssr.js"
+    },
+    "./verify": {
+      "types": "./dist/verify.d.ts",
+      "import": "./dist/verify.js"
+    }
+  },
+  "files": [
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rahulchaube1/veract.git"
+  },
+  "homepage": "https://veract-xi.vercel.app",
+  "bugs": {
+    "url": "https://github.com/Rahulchaube1/veract/issues"
+  },
+  "author": "Rahul Chaube <https://github.com/Rahulchaube1>",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bench": "npm run build && NODE_ENV=production node benchmarks/bench.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "keywords": [
+    "veract",
+    "veractjs",
+    "react-alternative",
+    "ui-library",
+    "signals",
+    "fine-grained-reactivity",
+    "zero-vdom",
+    "contracts",
+    "formal-verification",
+    "rattle",
+    "property-based-testing",
+    "ai-safe",
+    "typescript",
+    "ssr",
+    "frontend"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "happy-dom": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

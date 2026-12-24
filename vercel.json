@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "public": true,
+  "outputDirectory": "site",
+  "buildCommand": "npm run build && cp dist/bundles/veract.min.js site/veract.js && cp assets/logo-dark.svg assets/logo-icon.svg assets/og-banner.png site/"
+}
