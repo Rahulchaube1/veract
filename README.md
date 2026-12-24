@@ -115,7 +115,27 @@ npm install @rahulchaube1/veract --registry=https://npm.pkg.github.com
 
 - **Live Playground (Vercel):** https://veract-xi.vercel.app
 - **Live Playground Mirror (GitHub Pages):** https://rahulchaube1.github.io/veract/
+- **Open in StackBlitz:** https://stackblitz.com/github/Rahulchaube1/veract
+- **Open in CodeSandbox:** https://codesandbox.io/p/github/Rahulchaube1/veract
 - **GitHub Packages:** https://github.com/Rahulchaube1/veract/packages
+- **Deep-Dive Launch Article (Dev.to):** https://dev.to/rahul_chaube_/why-ai-agents-keep-breaking-react-and-how-i-built-a-485-kb-contract-verified-ui-library-veract-356d
+
+### Install as an AI Coding Agent Skill (`skills.sh` — 70+ AI Agents)
+
+Works with Antigravity, Claude Code, Cursor, Windsurf, Copilot, Codex, and all Agent Skills-compatible tools ([`skills/veract/SKILL.md`](./skills/veract/SKILL.md)):
+
+```bash
+npx skills add Rahulchaube1/veract
+```
+
+### Official VS Code, Cursor, Windsurf & Open VSX Extension
+
+Real-time AI-safety diagnostics (flags accidental React hooks, static infinite `effect()` loops, and missing Rattle contracts), 8 snippets (`vstore`, `vsig`, `vverify`, `vres`, `vfor`, `vshow`), and 1-click verifier/benchmark commands — packaged in [`extensions/veract-vscode/veract-vscode-1.0.0.vsix`](./extensions/veract-vscode/veract-vscode-1.0.0.vsix):
+
+```bash
+# Install locally in VS Code / Cursor / Windsurf / Antigravity
+code --install-extension extensions/veract-vscode/veract-vscode-1.0.0.vsix
+```
 
 For TSX/JSX support in `tsconfig.json`:
 ```json

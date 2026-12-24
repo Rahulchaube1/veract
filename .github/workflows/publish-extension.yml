@@ -1,0 +1,47 @@
+name: Publish VS Code & Open VSX Extension
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  package-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build & Package .vsix
+        working-directory: extensions/veract-vscode
+        run: |
+          ../../node_modules/.bin/esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --minify
+          npx --yes @vscode/vsce package --no-dependencies -o veract-vscode-1.0.0.vsix
+      - name: Upload .vsix Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veract-vscode-vsix
+          path: extensions/veract-vscode/*.vsix
+      - name: Publish to Visual Studio Code Marketplace
+        working-directory: extensions/veract-vscode
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -n "$VSCE_PAT" ]; then
+            npx --yes @vscode/vsce publish --packagePath veract-vscode-1.0.0.vsix -p "$VSCE_PAT"
+          else
+            echo "Skipping VS Code Marketplace (set VSCE_PAT repository secret to enable)."
+          fi
+      - name: Publish to Open VSX Registry (Cursor / Windsurf / VSCodium / Antigravity)
+        working-directory: extensions/veract-vscode
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "$OVSX_PAT" ]; then
+            npx --yes ovsx publish veract-vscode-1.0.0.vsix -p "$OVSX_PAT"
+          else
+            echo "Skipping Open VSX Registry (set OVSX_PAT repository secret to enable)."
+          fi

@@ -1,0 +1,100 @@
+{
+  "name": "veract-vscode",
+  "displayName": "Veract — Zero-VDOM UI & Rattle Contract Verifier",
+  "description": "Official VS Code, Cursor, Windsurf, and Open VSX extension for veract: AI-bug diagnostics, Rattle contract hints, reactive snippets, and 1-click verifyStore runner.",
+  "version": "1.0.0",
+  "publisher": "rahulchaube1",
+  "icon": "icon.png",
+  "license": "MIT",
+  "author": {
+    "name": "Rahul Chaube",
+    "url": "https://github.com/Rahulchaube1"
+  },
+  "homepage": "https://veract-xi.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rahulchaube1/veract.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Rahulchaube1/veract/issues"
+  },
+  "keywords": [
+    "veract",
+    "veractjs",
+    "signals",
+    "zero-vdom",
+    "contracts",
+    "rattle",
+    "typescript",
+    "react-alternative",
+    "ai-safe"
+  ],
+  "categories": [
+    "Snippets",
+    "Linters",
+    "Programming Languages",
+    "Testing"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "veract.insertVerifiedStore",
+        "title": "Veract: Insert Verified Store (Rattle Contracts)"
+      },
+      {
+        "command": "veract.runVerifier",
+        "title": "Veract: Run Contract Verifier & Tests"
+      },
+      {
+        "command": "veract.runBenchmarks",
+        "title": "Veract: Run React 19 Head-to-Head Benchmarks"
+      },
+      {
+        "command": "veract.openPlayground",
+        "title": "Veract: Open Live Interactive Playground"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "typescript",
+        "path": "./snippets/veract.code-snippets"
+      },
+      {
+        "language": "typescriptreact",
+        "path": "./snippets/veract.code-snippets"
+      },
+      {
+        "language": "javascript",
+        "path": "./snippets/veract.code-snippets"
+      },
+      {
+        "language": "javascriptreact",
+        "path": "./snippets/veract.code-snippets"
+      }
+    ],
+    "configuration": {
+      "title": "Veract",
+      "properties": {
+        "veract.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable real-time Veract AI-safety diagnostics (infinite effect loops, accidental React hooks, missing action contracts)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --minify",
+    "package": "npm run build && npx --yes @vscode/vsce package --no-dependencies -o veract-vscode-1.0.0.vsix"
+  }
+}

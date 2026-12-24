@@ -1,0 +1,101 @@
+{
+  "Veract Signal": {
+    "prefix": "vsig",
+    "body": [
+      "const ${1:count} = signal(${2:0}, { name: '${1:count}', invariant: (v) => ${3:v >= 0} });"
+    ],
+    "description": "Create a veract signal with optional Rattle invariant"
+  },
+  "Veract Computed": {
+    "prefix": "vcomp",
+    "body": [
+      "const ${1:doubled} = computed(() => ${2:count() * 2});"
+    ],
+    "description": "Create a lazy glitch-free veract computed signal"
+  },
+  "Veract Effect": {
+    "prefix": "veff",
+    "body": [
+      "effect(() => {",
+      "  $0",
+      "}, { name: '${1:myEffect}' });"
+    ],
+    "description": "Create an auto-tracking veract effect (no dependency array)"
+  },
+  "Veract Verified Store": {
+    "prefix": "vstore",
+    "body": [
+      "const ${1:store} = createStore({",
+      "  name: '${2:MyStore}',",
+      "  state: {",
+      "    ${3:value}: { initial: ${4:0}, invariant: (v: number) => v >= 0 }",
+      "  },",
+      "  invariants: [",
+      "    { name: '${5:invariant-name}', check: (s) => ${6:s.value >= 0} }",
+      "  ],",
+      "  actions: {",
+      "    ${7:update}: {",
+      "      requires: (s, input: ${8:number}) => ${9:input > 0},",
+      "      ensures: ({ before, after, input }) => ${10:after.value === before.value + input},",
+      "      run: (s, input: ${8:number}) => {",
+      "        s.${3:value}.update((v) => v + input);",
+      "      }",
+      "    }",
+      "  }",
+      "});"
+    ],
+    "description": "Create a Rattle-inspired veract verified store with atomic rollback"
+  },
+  "Veract Verify Store": {
+    "prefix": "vverify",
+    "body": [
+      "const report = verifyStore({",
+      "  create: ${1:createMyStore},",
+      "  trials: ${2:40},",
+      "  stepsPerTrial: ${3:50},",
+      "  seed: ${4:2026},",
+      "  generators: {",
+      "    ${5:update}: (rng) => rng.int(${6:-10}, ${7:100})",
+      "  }",
+      "});",
+      "expect(report.passed).toBe(true);"
+    ],
+    "description": "Run deterministic seeded model verification with automatic counterexample shrinking"
+  },
+  "Veract Race-Proof Resource": {
+    "prefix": "vres",
+    "body": [
+      "const ${1:resource} = createResource(",
+      "  () => ${2:query()},",
+      "  async (src, { signal }) => {",
+      "    const res = await fetch(`${3:/api/search?q=}\\${encodeURIComponent(String(src))}`, { signal });",
+      "    return res.json();",
+      "  }",
+      ");"
+    ],
+    "description": "Create a race-condition-proof async veract resource with AbortController"
+  },
+  "Veract Keyed For List": {
+    "prefix": "vfor",
+    "body": [
+      "For({",
+      "  each: () => ${1:items()},",
+      "  key: (item) => item.${2:id},",
+      "  fallback: h('p', null, '${3:Empty}'),",
+      "  children: (item, index) => h('li', null, () => item().${4:label})",
+      "})"
+    ],
+    "description": "Create a LIS keyed veract list"
+  },
+  "Veract Show Conditional": {
+    "prefix": "vshow",
+    "body": [
+      "Show({",
+      "  when: () => ${1:visible()},",
+      "  fallback: () => h('span', null, '${2:Hidden}'),",
+      "  children: () => h('div', null, $0)",
+      "})"
+    ],
+    "description": "Create a declarative veract Show block"
+  }
+}
