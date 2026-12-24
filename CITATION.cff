@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "veract: Zero-VDOM Fine-Grained Reactive UI Library with Rattle-Inspired Contracts and Deterministic Verification"
+message: "If you use veract in research, benchmarks, or AI-assisted software engineering projects, please cite it using this metadata."
+type: software
+authors:
+  - given-names: Rahul
+    family-names: Chaube
+repository-code: "https://github.com/Rahulchaube1/veract"
+url: "https://veract-xi.vercel.app"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-24"
+keywords:
+  - typescript
+  - reactivity
+  - signals
+  - zero-vdom
+  - contracts
+  - formal-verification
+  - ai-coding

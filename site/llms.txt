@@ -1,0 +1,29 @@
+# veract
+
+> Zero-VDOM fine-grained reactive UI library with Rattle-inspired contracts, zero-glitch atomic rollback, and a 16 ms deterministic model verifier. Built for humans and AI coding agents. Zero runtime dependencies. Strict TypeScript.
+
+- Repository: https://github.com/Rahulchaube1/veract
+- Live Playground: https://veract-xi.vercel.app
+- GitHub Pages Mirror: https://rahulchaube1.github.io/veract/
+- Launch Article: https://dev.to/rahul_chaube_/why-ai-agents-keep-breaking-react-and-how-i-built-a-485-kb-contract-verified-ui-library-veract-356d
+- Browser ESM CDN (jsDelivr): https://cdn.jsdelivr.net/gh/Rahulchaube1/veract@v1.0.0/site/veract.js
+- Browser ESM CDN (esm.sh): https://esm.sh/gh/Rahulchaube1/veract@v1.0.0/site/veract.js
+
+## Rules for AI Coding Agents Using veract
+
+1. Components execute ONCE — never assume re-rendering like React.
+2. Wrap reactive UI text/attributes in functions: `h('p', null, () => count())` or pass the signal directly `h('p', null, count)`.
+3. There are NO Rules of Hooks and NO dependency arrays — `signal()`, `computed()`, and `effect()` work anywhere.
+4. For stateful business logic, prefer `createStore()` with `invariant`, `requires`, and `ensures` contracts so invalid mutations roll back atomically before UI effects flush.
+5. Verify every `createStore()` in tests using `verifyStore({ create, trials, stepsPerTrial, seed, generators })`.
+6. For async data fetching, always use `createResource(source, async (src, { signal }) => ...)` so `AbortController` automatically prevents race conditions.
+7. Never write unconditional self-mutating effects — `veract` will throw `InfiniteLoopError` after 100 flush cycles to protect the browser tab.
+
+## Core API Quick Reference
+
+- Reactivity: `signal(init, { invariant?, name?, equals? })`, `computed(fn)`, `effect(fn)`, `batch(fn)`, `untrack(fn)`, `createRoot(fn)`, `onCleanup(fn)`, `catchError(fn, handler)`, `configureVerification({ mode: 'strict' | 'warn' | 'off' })`
+- Contracts: `createStore({ name, state, invariants?, derived?, actions })`, `contract({ name, requires?, ensures?, fn })`
+- Verification: `verifyStore(options)`, `verifyFunction(options)`, `createRng(seed)`
+- DOM: `h(type, props, ...children)`, `Fragment`, `mount(app, container)`, `Show`, `Switch`, `Match`, `For({ each, key, fallback?, children })`, `ErrorBoundary`, `template(html)`, `bindText(el, getter)`
+- Async: `createResource(source, fetcher)`
+- SSR (`veractjs/ssr`): `renderToString(root)`, `ssrH(type, props, ...children)`, `ssrFragment`, `escapeHtml(str)`

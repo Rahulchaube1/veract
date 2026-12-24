@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Interactive Playground & Verifier
+    url: https://veract-xi.vercel.app
+    about: Try veract v1.0.0 live in your browser with atomic rollback and 2,000-step contract verification.
+  - name: GitHub Discussions (Q&A & Show and Tell)
+    url: https://github.com/Rahulchaube1/veract/discussions
+    about: Ask questions, share what you built with veract, and discuss RFCs with the community.
+  - name: Deep-Dive Launch Article (Dev.to)
+    url: https://dev.to/rahul_chaube_/why-ai-agents-keep-breaking-react-and-how-i-built-a-485-kb-contract-verified-ui-library-veract-356d
+    about: Read the full architecture story and React 19.3.1 benchmarks.

@@ -87,6 +87,16 @@ Include the benchmark table from `README.md`, explain the push-pull linked-list 
 
 ---
 
-## 4. Dev.to / Hashnode Deep-Dive Article Title
+## 4. Dev.to Deep-Dive Article (PUBLISHED LIVE!)
 
-`Why AI Agents Keep Breaking React — And How I Built a 4.85 KB Contract-Verified UI Library (veract) Inspired by Rattle`
+https://dev.to/rahul_chaube_/why-ai-agents-keep-breaking-react-and-how-i-built-a-485-kb-contract-verified-ui-library-veract-356d
+
+---
+
+## 5. GitHub Awesome Lists (Ready-to-Submit PR Line)
+
+Use this exact markdown entry when submitting PRs to curated GitHub Awesome Lists (`dzharii/awesome-typescript`, `sorrycc/awesome-javascript`, `sindresorhus/awesome-nodejs`, `enaqx/awesome-react` alternatives section):
+
+```markdown
+- [veract](https://github.com/Rahulchaube1/veract) - Zero-VDOM fine-grained reactive UI library (4.85 KB gzip) with Rattle-inspired `requires`/`ensures` contracts, atomic rollback, and a 16 ms deterministic verifier.
+```

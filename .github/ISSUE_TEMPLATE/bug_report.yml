@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a bug in veract reactivity, DOM rendering, contracts, verifier, or SSR
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make **veract** rock-solid! If this bug involves a `createStore` contract, paste the minimal counterexample trace from `verifyStore()`.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction / Counterexample Trace
+      description: Paste a small snippet or `verifyStore()` counterexample.
+      render: typescript
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - Reactivity (signal / computed / effect / batch)
+        - Contracts & Store (createStore / rollback / invariants)
+        - Deterministic Verifier (verifyStore / verifyFunction)
+        - Zero-VDOM Renderer (h / For / Show / Switch / ErrorBoundary)
+        - Async Resource (createResource)
+        - SSR (renderToString / escapeHtml)
+        - JSX / TypeScript Types
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Runtime & Browser / Node Version
+      placeholder: "e.g., Node 22.x / Chrome 131 / TypeScript 5.7"
