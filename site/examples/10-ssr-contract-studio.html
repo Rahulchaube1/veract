@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 · Veract SSR + contract() & verifyFunction() Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0b1220; color: #e2e8f0; font-family: "Courier New", monospace; padding: 18px; }
+    .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .box { background: #131c31; border: 2px solid #2b3a5c; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input { flex: 1; font-family: inherit; background: #080d18; color: #fff; border: 2px solid #334155; padding: 6px 8px; }
+    button { font-family: inherit; font-weight: 700; font-size: 12px; background: #1d4ed8; color: #fff; border: none; padding: 7px 10px; cursor: pointer; }
+    pre { margin: 0; background: #060a12; color: #86efac; border: 1px solid #2b3a5c; padding: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; }
+    .muted { font-size: 11px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { computed, contract, h, mount, signal, untrack, verifyFunction } from '../veract.js';
+
+    // Pure veract/ssr engine (from src/ssr.ts)
+    function escapeHtml(str) {
+      let last = 0, out = '';
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        const esc = c === 38 ? '&amp;' : c === 60 ? '&lt;' : c === 62 ? '&gt;' : c === 34 ? '&quot;' : c === 39 ? '&#39;' : '';
+        if (!esc) continue;
+        if (last !== i) out += str.slice(last, i);
+        out += esc;
+        last = i + 1;
+      }
+      return last === 0 ? str : last < str.length ? out + str.slice(last) : out;
+    }
+
+    function ssrH(tag, props, ...children) {
+      return { __veractSSR: true, tag, props: props || null, children };
+    }
+
+    function renderChild(ch) {
+      if (ch == null || typeof ch === 'boolean') return '';
+      if (typeof ch === 'string') return escapeHtml(ch);
+      if (typeof ch === 'number') return String(ch);
+      if (typeof ch === 'function') return renderChild(ch());
+      if (Array.isArray(ch)) return ch.map(renderChild).join('');
+      if (!ch.__veractSSR) return '';
+      let attrs = '';
+      if (ch.props) {
+        for (const k in ch.props) {
+          const v = ch.props[k];
+          if (v != null && v !== false) attrs += ` ${k}="${escapeHtml(String(v))}"`;
+        }
+      }
+      return `<${ch.tag}${attrs}>${ch.children.map(renderChild).join('')}</${ch.tag}>`;
+    }
+
+    const renderToString = (root) => untrack(() => renderChild(root));
+
+    // Standalone Rattle contract() function: discount calculator
+    const applyDiscount = contract({
+      name: 'applyDiscount',
+      requires: (price, pct) => price >= 0 && pct >= 0 && pct <= 50,
+      ensures: (result, price) => result >= 0 && result <= price,
+      fn: (price, pct) => Math.round(price * (1 - pct / 100))
+    });
+
+    const userTitle = signal('<img src=x onerror=alert("XSS")> Hello Veract');
+    const benchOut = signal('Click "BENCHMARK 1,000 SSR ROWS" to measure zero-DOM SSR speed.');
+    const fnReport = signal('Click "RUN verifyFunction()" to fuzz-test applyDiscount() across 500 inputs.');
+
+    const ssrHtml = computed(() =>
+      renderToString(
+        ssrH('article', { class: 'card', 'data-title': userTitle() },
+          ssrH('h2', null, userTitle()),
+          ssrH('p', null, 'Rendered with zero DOM nodes & charCode XSS escaping.')
+        )
+      )
+    );
+
+    function runSsrBench() {
+      const t0 = performance.now();
+      const rows = [];
+      for (let i = 0; i < 1000; i++) {
+        rows.push(ssrH('tr', { key: i }, ssrH('td', null, i), ssrH('td', null, `Row <${i}> & "safe"`)));
+      }
+      const html = renderToString(ssrH('table', null, rows));
+      const dt = performance.now() - t0;
+      benchOut.set(`Rendered 1,000 SSR table rows (${html.length.toLocaleString()} bytes) in ${dt.toFixed(2)} ms!`);
+    }
+
+    function runFnVerify() {
+      const report = verifyFunction({
+        runs: 500,
+        seed: 2026,
+        generate: (rng) => ({ price: rng.int(-50, 5000), pct: rng.int(-10, 70) }),
+        requires: ({ price, pct }) => price >= 0 && pct >= 0 && pct <= 50,
+        fn: ({ price, pct }) => applyDiscount(price, pct),
+        ensures: (res, { price }) => res >= 0 && res <= price
+      });
+      fnReport.set(JSON.stringify(report, null, 2));
+    }
+
+    const App = () => h('div', { class: 'wrap' },
+      h('div', { class: 'box' },
+        h('strong', null, '10 · VERACT SSR + contract() & verifyFunction() STUDIO'),
+        h('div', { class: 'muted' }, 'Test live XSS-safe renderToString(), 1,000-row SSR speed, and property-based verifyFunction().')
+      ),
+      h('div', { class: 'box' },
+        h('div', { class: 'muted' }, 'XSS-SAFE SSR INPUT (try typing <script> tags):'),
+        h('input', { value: userTitle, onInput: (e) => userTitle.set(e.target.value) }),
+        h('pre', null, ssrHtml),
+        h('div', { class: 'row' },
+          h('button', { onClick: runSsrBench }, 'BENCHMARK 1,000 SSR ROWS'),
+          h('span', { class: 'muted' }, benchOut)
+        )
+      ),
+      h('div', { class: 'box' },
+        h('div', { class: 'row', style: 'justify-content:space-between' },
+          h('span', { class: 'muted' }, 'STANDALONE contract() + verifyFunction() (500 RUNS):'),
+          h('button', { onClick: runFnVerify }, 'RUN verifyFunction()')
+        ),
+        h('pre', null, fnReport)
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>08 · Veract Reactive Spreadsheet (Cycle Guard)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #f3f4f6; color: #111827; font-family: "Courier New", monospace; padding: 18px; }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .box { background: #fff; border: 2px solid #1f2937; padding: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #9ca3af; padding: 0; }
+    th { background: #e5e7eb; padding: 6px; font-size: 12px; }
+    .cell-box { display: flex; flex-direction: column; padding: 4px 6px; }
+    .cell-box input { width: 100%; border: none; outline: none; font-family: inherit; font-size: 12px; color: #4b5563; background: transparent; }
+    .val { font-size: 14px; font-weight: 900; color: #059669; }
+    .val.err { color: #dc2626; font-size: 11px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { font-family: inherit; font-size: 12px; font-weight: 700; background: #1f2937; color: #fff; border: none; padding: 6px 10px; cursor: pointer; }
+    .muted { font-size: 11px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { ReactiveCycleError, computed, h, mount, signal } from '../veract.js';
+
+    const COLS = ['A', 'B', 'C', 'D'];
+    const ROWS = [1, 2, 3, 4];
+    const INITIAL = {
+      A1: '10', B1: '25', C1: '=A1+B1', D1: '=C1*2',
+      A2: '15', B2: '30', C2: '=A2+B2', D2: '=C2*2',
+      A3: '20', B3: '45', C3: '=A3+B3', D3: '=C3*2',
+      A4: '=SUM(A1:A3)', B4: '=SUM(B1:B3)', C4: '=SUM(C1:C3)', D4: '=SUM(D1:D3)'
+    };
+
+    const raw = {};
+    const evals = {};
+
+    for (const r of ROWS) {
+      for (const c of COLS) {
+        const id = `${c}${r}`;
+        raw[id] = signal(INITIAL[id] || '', { name: `raw.${id}` });
+      }
+    }
+
+    function evalFormula(expr) {
+      const trimmed = expr.trim();
+      if (!trimmed.startsWith('=')) {
+        const n = Number(trimmed);
+        return trimmed === '' ? 0 : Number.isNaN(n) ? trimmed : n;
+      }
+      let body = trimmed.slice(1).toUpperCase();
+      // Support SUM(A1:A3)
+      body = body.replace(/SUM\(([A-D])([1-4]):([A-D])([1-4])\)/g, (_, c1, r1, c2, r2) => {
+        let sum = 0;
+        const ci1 = COLS.indexOf(c1), ci2 = COLS.indexOf(c2);
+        const ri1 = Number(r1), ri2 = Number(r2);
+        for (let ci = Math.min(ci1, ci2); ci <= Math.max(ci1, ci2); ci++) {
+          for (let ri = Math.min(ri1, ri2); ri <= Math.max(ri1, ri2); ri++) {
+            const v = evals[`${COLS[ci]}${ri}`]();
+            if (typeof v !== 'number') throw new Error(String(v));
+            sum += v;
+          }
+        }
+        return String(sum);
+      });
+      // Replace cell refs A1..D4 with reactive computed reads!
+      body = body.replace(/\b([A-D][1-4])\b/g, (_, ref) => {
+        const v = evals[ref]();
+        if (typeof v !== 'number') throw new Error(String(v));
+        return String(v);
+      });
+      if (!/^[0-9+\-*/().\s]+$/.test(body)) throw new Error('#SYNTAX');
+      const res = Function(`"use strict"; return (${body});`)();
+      return Number.isFinite(res) ? Math.round(res * 100) / 100 : '#NaN';
+    }
+
+    for (const r of ROWS) {
+      for (const c of COLS) {
+        const id = `${c}${r}`;
+        evals[id] = computed(() => evalFormula(raw[id]()), { name: `cell.${id}` });
+      }
+    }
+
+    function safeEval(id) {
+      try {
+        return { ok: true, text: String(evals[id]()) };
+      } catch (err) {
+        if (err instanceof ReactiveCycleError) return { ok: false, text: '#CYCLE!' };
+        return { ok: false, text: err.message || '#ERR' };
+      }
+    }
+
+    function triggerCycleDemo() {
+      raw.A1.set('=B1+1');
+      raw.B1.set('=A1+1');
+    }
+
+    function resetSheet() {
+      for (const k of Object.keys(INITIAL)) raw[k].set(INITIAL[k]);
+    }
+
+    const App = () => h('div', { class: 'wrap' },
+      h('div', { class: 'box row', style: 'justify-content:space-between' },
+        h('div', null,
+          h('strong', null, '08 · REACTIVE SPREADSHEET (COMPUTED DAG)'),
+          h('div', { class: 'muted' }, 'Supports =A1+B1, =SUM(A1:A3), and veract ReactiveCycleError protection!')
+        ),
+        h('div', { class: 'row' },
+          h('button', { onClick: triggerCycleDemo }, 'TRIGGER #CYCLE!'),
+          h('button', { onClick: resetSheet }, 'RESET')
+        )
+      ),
+      h('div', { class: 'box' },
+        h('table', null,
+          h('thead', null, h('tr', null, h('th', null, '#'), COLS.map((c) => h('th', null, c)))),
+          h('tbody', null,
+            ROWS.map((r) =>
+              h('tr', null,
+                h('th', null, String(r)),
+                COLS.map((c) => {
+                  const id = `${c}${r}`;
+                  return h('td', null,
+                    h('div', { class: 'cell-box' },
+                      h('input', { value: raw[id], onInput: (e) => raw[id].set(e.target.value) }),
+                      h('div', { class: () => safeEval(id).ok ? 'val' : 'val err' }, () => safeEval(id).text)
+                    )
+                  );
+                })
+              )
+            )
+          )
+        )
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

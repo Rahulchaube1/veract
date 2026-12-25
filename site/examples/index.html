@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>veract · 11 Live Interactive Examples</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0b1120; color: #e2e8f0; font-family: "Courier New", monospace; padding: 20px; }
+    .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .head { background: #131c31; border: 2px solid #2b3a5c; padding: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .nav-btn { font-family: inherit; font-size: 12px; font-weight: 700; color: #e2e8f0; background: #1e293b; border: 2px solid #475569; padding: 6px 10px; text-decoration: none; }
+    .nav-btn:hover { border-color: #10b981; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+    a.card { display: block; text-decoration: none; color: inherit; background: #131c31; border: 2px solid #2b3a5c; padding: 14px; transition: border-color 80ms; }
+    a.card:hover { border-color: #10b981; }
+    a.card.featured { border-color: #84cc16; }
+    .tag { display: inline-block; font-size: 10px; font-weight: 900; padding: 2px 6px; background: #064e3b; color: #6ee7b7; margin-top: 8px; }
+    .muted { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { For, h, mount, signal } from '../veract.js';
+
+    const DEMOS = signal([
+      { file: '00-nokia-3310-snake.html', title: '00 · Nokia 3310 Pixel Snake', desc: 'Monochrome LCD pixel handheld with physical 2/4/6/8 keypad, piezo buzzer SFX, O(1) cell signals & live verifyStore()', tag: 'FEATURED · createStore + verifyStore', featured: true },
+      { file: '01-pixel-art-studio.html', title: '01 · Pixel Art & Sprite Studio', desc: '16×16 O(1) cell signals, Flood Fill, Mirror-X, SVG export, snapshot()/restore() Undo-Redo', tag: 'snapshot() + O(1) signals' },
+      { file: '02-game-of-life.html', title: '02 · Conway\'s Game of Life (CRT)', desc: '576 per-cell signals with batch() updates & live DOM patch telemetry', tag: 'batch() + 576 signals' },
+      { file: '03-tetris-brick-9999.html', title: '03 · 9999-in-1 Brick Game (Tetris)', desc: 'Retro LCD handheld Tetris with piece-overlap invariants & live verifyStore()', tag: 'createStore + verifyStore' },
+      { file: '04-minesweeper-verified.html', title: '04 · Win95 Classic Minesweeper', desc: 'Classic bevel UI with mine/flag budget invariants, flood reveal & verifyStore()', tag: 'invariants + flood fill' },
+      { file: '05-kanban-lis-board.html', title: '05 · Keyed LIS Kanban Board', desc: 'For() LIS minimal-move reconciler + WIP<=3 atomic rollback invariant', tag: 'For() LIS + rollback' },
+      { file: '06-bank-escrow-contracts.html', title: '06 · Rattle Bank & Rollback Lab', desc: 'Conservation-of-money invariant + injectable $1 leak bug with delta-shrinking', tag: 'atomic rollback + shrinker' },
+      { file: '07-async-search-resource.html', title: '07 · Race-Proof Async Search', desc: 'createResource() + AbortController cancelling stale out-of-order requests', tag: 'createResource + Switch' },
+      { file: '08-reactive-spreadsheet.html', title: '08 · Reactive Formula Spreadsheet', desc: 'computed() DAG with =SUM(A1:A3) and live ReactiveCycleError protection', tag: 'computed DAG + cycle guard' },
+      { file: '09-chip8-synth-sequencer.html', title: '09 · 8-Bit Chiptune Sequencer', desc: '4-track × 8-step WebAudio synth with fine-grained pad signals & onCleanup()', tag: 'effect + onCleanup' },
+      { file: '10-ssr-contract-studio.html', title: '10 · SSR + contract() Studio', desc: 'Zero-DOM renderToString(), charCode XSS escaping, 1,000-row benchmark & verifyFunction()', tag: 'SSR + verifyFunction' }
+    ]);
+
+    const App = () => h('div', { class: 'wrap' },
+      h('div', { class: 'head' },
+        h('div', null,
+          h('strong', { style: 'font-size:18px' }, 'VERACT · 11 LIVE INTERACTIVE EXAMPLES'),
+          h('div', { class: 'muted' }, '100% pure veract — zero React, zero Tailwind, zero external CDNs. Play & inspect directly in your browser.')
+        ),
+        h('div', { style: 'display:flex;gap:8px' },
+          h('a', { class: 'nav-btn', href: '../index.html' }, '← Playground Home'),
+          h('a', { class: 'nav-btn', href: 'https://github.com/Rahulchaube1/veract', target: '_blank', rel: 'noreferrer' }, 'GitHub')
+        )
+      ),
+      h('div', { class: 'grid' },
+        For({
+          each: DEMOS,
+          key: (d) => d.file,
+          children: (d) =>
+            h('a', { class: () => d().featured ? 'card featured' : 'card', href: () => d().file },
+              h('strong', null, () => d().title),
+              h('div', { class: 'muted' }, () => d().desc),
+              h('span', { class: 'tag' }, () => d().tag)
+            )
+        })
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

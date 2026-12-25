@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 · Veract Conway's Game of Life (CRT)</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; min-height: 100vh; background: #070d08; color: #7dff8b; font-family: "Courier New", monospace; padding: 18px; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 600px; display: flex; flex-direction: column; gap: 10px; }
+    .box { background: #0c170e; border: 2px solid #26592e; padding: 10px 12px; }
+    .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; background: #112615; border: 2px solid #2d6e37; aspect-ratio: 1 / 1; cursor: pointer; }
+    .c { background: #09120a; }
+    .c.on { background: #52ff6a; box-shadow: 0 0 6px rgba(82, 255, 106, 0.5); }
+    button { font-family: inherit; font-size: 12px; font-weight: 700; background: #102414; color: #7dff8b; border: 2px solid #2d6e37; padding: 5px 9px; cursor: pointer; }
+    button:hover { background: #1a3b20; }
+    button.active { background: #2d6e37; color: #fff; }
+    .meta { font-size: 11px; color: #4db85b; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { batch, effect, h, mount, onCleanup, signal } from '../veract.js';
+
+    const N = 24;
+    const TOTAL = N * N;
+    const cells = Array.from({ length: TOTAL }, () => signal(false));
+    const running = signal(false);
+    const generation = signal(0);
+    const aliveCount = signal(0);
+    const lastPatches = signal(0);
+    const speedMs = signal(110);
+
+    function idx(x, y) { return ((y + N) % N) * N + ((x + N) % N); }
+
+    function setPattern(coords) {
+      running.set(false);
+      let patches = 0;
+      const set = new Set(coords.map(([x, y]) => idx(x, y)));
+      batch(() => {
+        for (let i = 0; i < TOTAL; i++) {
+          const next = set.has(i);
+          if (cells[i].peek() !== next) { cells[i].set(next); patches++; }
+        }
+        generation.set(0);
+        aliveCount.set(set.size);
+        lastPatches.set(patches);
+      });
+    }
+
+    function loadPreset(name) {
+      if (name === 'glider') {
+        setPattern([[2,1],[3,2],[1,3],[2,3],[3,3],[10,8],[11,9],[9,10],[10,10],[11,10]]);
+      } else if (name === 'pulsar') {
+        const pts = [];
+        const base = [[2,0],[3,0],[4,0],[0,2],[0,3],[0,4],[5,2],[5,3],[5,4],[2,5],[3,5],[4,5]];
+        for (const [dx, dy] of base) {
+          pts.push([11 - dx, 11 - dy], [12 + dx, 11 - dy], [11 - dx, 12 + dy], [12 + dx, 12 + dy]);
+        }
+        setPattern(pts);
+      } else if (name === 'random') {
+        const pts = [];
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.random() < 0.28) pts.push([x, y]);
+        setPattern(pts);
+      } else {
+        setPattern([]);
+      }
+    }
+
+    function step() {
+      const next = new Uint8Array(TOTAL);
+      let alive = 0;
+      for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+          let neighbors = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              if (cells[idx(x + dx, y + dy)].peek()) neighbors++;
+            }
+          }
+          const cur = cells[y * N + x].peek();
+          const live = cur ? (neighbors === 2 || neighbors === 3) : neighbors === 3;
+          next[y * N + x] = live ? 1 : 0;
+          if (live) alive++;
+        }
+      }
+      let patches = 0;
+      batch(() => {
+        for (let i = 0; i < TOTAL; i++) {
+          const val = next[i] === 1;
+          if (cells[i].peek() !== val) { cells[i].set(val); patches++; }
+        }
+        generation.update((g) => g + 1);
+        aliveCount.set(alive);
+        lastPatches.set(patches);
+      });
+    }
+
+    effect(() => {
+      if (!running()) return;
+      const id = setInterval(step, speedMs());
+      onCleanup(() => clearInterval(id));
+    });
+
+    loadPreset('pulsar');
+
+    function App() {
+      return h('div', { class: 'app' },
+        h('div', { class: 'box row' },
+          h('div', null,
+            h('strong', null, '02 · CONWAY\'S GAME OF LIFE (CRT)'),
+            h('div', { class: 'meta' }, '576 veract cell signals · Zero-VDOM batch() updates')
+          ),
+          h('div', { class: 'row' },
+            h('button', { class: () => running() ? 'active' : '', onClick: () => running.update((r) => !r) }, () => running() ? 'PAUSE' : 'PLAY'),
+            h('button', { onClick: step }, 'STEP')
+          )
+        ),
+        h('div', { class: 'box row meta' },
+          h('span', null, () => `GEN: ${generation()}`),
+          h('span', null, () => `ALIVE: ${aliveCount()}`),
+          h('span', null, () => `DOM PATCHES/GEN: ${lastPatches()} / ${TOTAL}`)
+        ),
+        h('div', { class: 'box' },
+          h('div', { class: 'grid' },
+            cells.map((sig) =>
+              h('div', {
+                class: () => sig() ? 'c on' : 'c',
+                onClick: () => {
+                  const v = !sig.peek();
+                  sig.set(v);
+                  aliveCount.update((a) => a + (v ? 1 : -1));
+                }
+              })
+            )
+          )
+        ),
+        h('div', { class: 'box row' },
+          h('div', { class: 'row' },
+            h('button', { onClick: () => loadPreset('pulsar') }, 'PULSAR'),
+            h('button', { onClick: () => loadPreset('glider') }, 'GLIDERS'),
+            h('button', { onClick: () => loadPreset('random') }, 'RANDOM'),
+            h('button', { onClick: () => loadPreset('clear') }, 'CLEAR')
+          ),
+          h('div', { class: 'row' },
+            [200, 110, 50].map((ms) =>
+              h('button', { class: () => speedMs() === ms ? 'active' : '', onClick: () => speedMs.set(ms) }, `${ms}ms`)
+            )
+          )
+        )
+      );
+    }
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 · Veract 9999-in-1 Brick Game (Tetris)</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; min-height: 100vh; background: #1c1917; font-family: "Courier New", monospace; display: flex; justify-content: center; align-items: center; padding: 14px; }
+    .brick { width: 100%; max-width: 340px; background: #d97706; border: 4px solid #78350f; border-radius: 22px; padding: 14px; box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), 0 16px 32px rgba(0,0,0,0.5); }
+    .title { text-align: center; font-weight: 900; font-size: 13px; letter-spacing: 2px; color: #451a03; margin-bottom: 8px; }
+    .lcd { background: #a8b896; border: 4px solid #292524; padding: 8px; display: grid; grid-template-columns: 1fr 90px; gap: 8px; color: #1c2416; }
+    .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 1px; border: 2px solid #1c2416; padding: 2px; background: rgba(28,36,22,0.06); aspect-ratio: 1 / 2; }
+    .px { background: rgba(28,36,22,0.08); }
+    .px.solid { background: #1c2416; box-shadow: inset 0 0 0 2px #a8b896, inset 0 0 0 3px #1c2416; }
+    .px.ghost { background: rgba(28,36,22,0.28); }
+    .side { display: flex; flex-direction: column; gap: 8px; font-size: 11px; font-weight: 900; }
+    .stat { border-bottom: 1px solid #1c2416; padding-bottom: 4px; }
+    .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+    button { font-family: inherit; font-weight: 900; font-size: 12px; background: #fef08a; color: #451a03; border: 2px solid #78350f; border-radius: 10px; padding: 9px 4px; cursor: pointer; box-shadow: 0 3px 0 #78350f; }
+    button:active { transform: translateY(2px); box-shadow: 0 1px 0 #78350f; }
+    button.red { background: #dc2626; color: #fff; border-color: #7f1d1d; box-shadow: 0 3px 0 #7f1d1d; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { ContractViolationError, batch, createRng, createStore, effect, h, mount, onCleanup, signal, verifyStore } from '../veract.js';
+
+    const W = 10, H = 20, TOTAL = W * H;
+    const SHAPES = [
+      [[1,1,1,1]],
+      [[1,1],[1,1]],
+      [[0,1,0],[1,1,1]],
+      [[1,0,0],[1,1,1]],
+      [[0,0,1],[1,1,1]],
+      [[1,1,0],[0,1,1]],
+      [[0,1,1],[1,1,0]]
+    ];
+
+    function rotateMat(m) {
+      const rows = m.length, cols = m[0].length;
+      return Array.from({ length: cols }, (_, c) => Array.from({ length: rows }, (_, r) => m[rows - 1 - r][c]));
+    }
+
+    function collides(board, shape, px, py) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (!shape[r][c]) continue;
+          const x = px + c, y = py + r;
+          if (x < 0 || x >= W || y >= H) return true;
+          if (y >= 0 && board[y * W + x]) return true;
+        }
+      }
+      return false;
+    }
+
+    function createTetrisStore(seed = 9999) {
+      const rng = createRng(seed);
+      const spawnPiece = () => {
+        const shape = SHAPES[rng.int(0, SHAPES.length - 1)];
+        return { shape, x: Math.floor((W - shape[0].length) / 2), y: 0 };
+      };
+
+      return createStore({
+        name: 'VeractBrick9999',
+        state: {
+          board: { initial: Array(TOTAL).fill(0), invariant: (b) => b.length === TOTAL },
+          piece: { initial: spawnPiece(), invariant: (p) => p && Array.isArray(p.shape) },
+          score: { initial: 0, invariant: (v) => v >= 0 },
+          lines: { initial: 0, invariant: (v) => v >= 0 },
+          status: { initial: 'idle', invariant: (s) => s === 'idle' || s === 'playing' || s === 'gameover' }
+        },
+        invariants: [
+          {
+            name: 'piece-no-overlap-while-playing',
+            check: (s) => s.status !== 'playing' || !collides(s.board, s.piece.shape, s.piece.x, s.piece.y)
+          }
+        ],
+        derived: {
+          level: (s) => 1 + Math.floor(s.lines() / 5),
+          tickMs: (s) => Math.max(120, 520 - Math.floor(s.lines() / 5) * 55)
+        },
+        actions: {
+          start: {
+            ensures: ({ after }) => after.status === 'playing',
+            run: (s) => {
+              s.board.set(Array(TOTAL).fill(0));
+              s.piece.set(spawnPiece());
+              s.score.set(0);
+              s.lines.set(0);
+              s.status.set('playing');
+            }
+          },
+          move: {
+            requires: (s, dx) => s.status === 'playing' && (dx === -1 || dx === 1),
+            run: (s, dx) => {
+              const p = s.piece.peek();
+              if (!collides(s.board.peek(), p.shape, p.x + dx, p.y)) {
+                s.piece.set({ ...p, x: p.x + dx });
+              }
+            }
+          },
+          rotate: {
+            requires: (s) => s.status === 'playing',
+            run: (s) => {
+              const p = s.piece.peek();
+              const rot = rotateMat(p.shape);
+              if (!collides(s.board.peek(), rot, p.x, p.y)) s.piece.set({ ...p, shape: rot });
+            }
+          },
+          drop: {
+            requires: (s) => s.status === 'playing',
+            ensures: ({ before, after }) => after.score >= before.score,
+            run: (s) => {
+              const b = s.board.peek();
+              const p = s.piece.peek();
+              if (!collides(b, p.shape, p.x, p.y + 1)) {
+                s.piece.set({ ...p, y: p.y + 1 });
+                return;
+              }
+              const nextBoard = b.slice();
+              for (let r = 0; r < p.shape.length; r++) {
+                for (let c = 0; c < p.shape[r].length; c++) {
+                  if (p.shape[r][c] && p.y + r >= 0) nextBoard[(p.y + r) * W + (p.x + c)] = 1;
+                }
+              }
+              let cleared = 0;
+              for (let row = H - 1; row >= 0; row--) {
+                let full = true;
+                for (let col = 0; col < W; col++) if (!nextBoard[row * W + col]) { full = false; break; }
+                if (full) {
+                  nextBoard.splice(row * W, W);
+                  nextBoard.unshift(...Array(W).fill(0));
+                  cleared++;
+                  row++;
+                }
+              }
+              s.board.set(nextBoard);
+              if (cleared > 0) {
+                s.lines.update((l) => l + cleared);
+                s.score.update((sc) => sc + cleared * cleared * 100);
+              }
+              const nextP = spawnPiece();
+              s.piece.set(nextP);
+              if (collides(nextBoard, nextP.shape, nextP.x, nextP.y)) s.status.set('gameover');
+            }
+          }
+        }
+      });
+    }
+
+    const game = createTetrisStore(9999);
+    const verifyText = signal('');
+    const cells = Array.from({ length: TOTAL }, () => signal('px'));
+
+    effect(() => {
+      const b = game.state.board();
+      const p = game.state.piece();
+      const st = game.state.status();
+      const view = Array(TOTAL).fill('px');
+      for (let i = 0; i < TOTAL; i++) if (b[i]) view[i] = 'px solid';
+
+      if (st === 'playing') {
+        let gy = p.y;
+        while (!collides(b, p.shape, p.x, gy + 1)) gy++;
+        for (let r = 0; r < p.shape.length; r++) {
+          for (let c = 0; c < p.shape[r].length; c++) {
+            if (!p.shape[r][c]) continue;
+            if (gy + r >= 0) view[(gy + r) * W + (p.x + c)] = 'px ghost';
+          }
+        }
+        for (let r = 0; r < p.shape.length; r++) {
+          for (let c = 0; c < p.shape[r].length; c++) {
+            if (p.shape[r][c] && p.y + r >= 0) view[(p.y + r) * W + (p.x + c)] = 'px solid';
+          }
+        }
+      }
+      batch(() => { for (let i = 0; i < TOTAL; i++) cells[i].set(view[i]); });
+    });
+
+    effect(() => {
+      if (game.state.status() !== 'playing') return;
+      const id = setInterval(() => { if (game.state.status.peek() === 'playing') game.actions.drop(); }, game.derived.tickMs());
+      onCleanup(() => clearInterval(id));
+    });
+
+    function safe(fn) {
+      try { fn(); } catch (e) { if (!(e instanceof ContractViolationError)) throw e; }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); safe(() => game.actions.move(-1)); }
+      else if (e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); safe(() => game.actions.move(1)); }
+      else if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); safe(() => game.actions.rotate()); }
+      else if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); safe(() => game.actions.drop()); }
+      else if (e.key === ' ') { e.preventDefault(); game.actions.start(); }
+    });
+
+    function runVerify() {
+      const r = verifyStore({
+        create: () => createTetrisStore(9999),
+        trials: 30,
+        stepsPerTrial: 50,
+        seed: 9999,
+        generators: {
+          start: () => undefined,
+          move: (rng) => rng.pick([-1, 1]),
+          rotate: () => undefined,
+          drop: () => undefined
+        }
+      });
+      verifyText.set(r.passed ? `OK ${r.actionsExecuted}st ${r.durationMs.toFixed(0)}ms` : 'FAIL');
+    }
+
+    const App = () => h('div', { class: 'brick' },
+      h('div', { class: 'title' }, '03 · VERACT BRICK 9999'),
+      h('div', { class: 'lcd' },
+        h('div', { class: 'board' }, cells.map((sig) => h('div', { class: sig }))),
+        h('div', { class: 'side' },
+          h('div', { class: 'stat' }, 'SCORE', h('div', null, game.state.score)),
+          h('div', { class: 'stat' }, 'LINES', h('div', null, game.state.lines)),
+          h('div', { class: 'stat' }, 'LEVEL', h('div', null, game.derived.level)),
+          h('div', { class: 'stat' }, 'STATE', h('div', null, () => game.state.status().toUpperCase())),
+          h('div', null, verifyText)
+        )
+      ),
+      h('div', { class: 'controls' },
+        h('button', { onClick: () => safe(() => game.actions.move(-1)) }, '◀'),
+        h('button', { onClick: () => safe(() => game.actions.drop()) }, '▼'),
+        h('button', { onClick: () => safe(() => game.actions.move(1)) }, '▶'),
+        h('button', { class: 'red', onClick: () => safe(() => game.actions.rotate()) }, 'ROT')
+      ),
+      h('div', { class: 'controls', style: 'grid-template-columns:1fr 1fr;margin-top:8px' },
+        h('button', { onClick: () => game.actions.start() }, 'START / RESET'),
+        h('button', { onClick: runVerify }, 'VERIFY STORE')
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

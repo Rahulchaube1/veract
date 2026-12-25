@@ -36,6 +36,8 @@
 
 <p align="center">
   <a href="https://veract-xi.vercel.app"><strong>🚀 Try the Live Interactive Playground &amp; Verifier →</strong></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://rahulchaube1.github.io/veract/examples/"><strong>🎮 Play 11 Live Pure-veract Examples →</strong></a>
 </p>
 
 ---
@@ -115,6 +117,7 @@ npm install @rahulchaube1/veract --registry=https://npm.pkg.github.com
 
 - **Live Playground (Vercel):** https://veract-xi.vercel.app
 - **Live Playground Mirror (GitHub Pages):** https://rahulchaube1.github.io/veract/
+- **11 Live Interactive Examples (Pure `veract`):** https://rahulchaube1.github.io/veract/examples/ ([Catalog](./examples/README.md) · [Vercel Mirror](https://veract-xi.vercel.app/examples/))
 - **Open in StackBlitz:** https://stackblitz.com/github/Rahulchaube1/veract
 - **Open in CodeSandbox:** https://codesandbox.io/p/github/Rahulchaube1/veract
 - **GitHub Packages:** https://github.com/Rahulchaube1/veract/packages
