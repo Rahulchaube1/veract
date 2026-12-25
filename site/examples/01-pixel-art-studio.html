@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01 · Veract Pixel Art & Sprite Studio</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; min-height: 100vh; background: #1a1824; color: #ece7f8; font-family: "Courier New", monospace; padding: 18px; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
+    .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #262235; border: 2px solid #413a5a; padding: 10px 12px; }
+    .workspace { display: grid; grid-template-columns: 1fr 210px; gap: 12px; align-items: start; }
+    @media (max-width: 640px) { .workspace { grid-template-columns: 1fr; } }
+    .canvas-box { background: #262235; border: 2px solid #413a5a; padding: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1px; background: #14121c; border: 2px solid #574e78; aspect-ratio: 1 / 1; cursor: crosshair; }
+    .px { width: 100%; height: 100%; }
+    .panel { background: #262235; border: 2px solid #413a5a; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .swatch { height: 28px; border: 2px solid #14121c; cursor: pointer; }
+    .swatch.active { outline: 2px solid #fff; transform: scale(1.06); }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button { font-family: inherit; font-size: 12px; font-weight: 700; background: #342f48; color: #ece7f8; border: 2px solid #574e78; padding: 6px 8px; cursor: pointer; }
+    button:hover { background: #453e61; }
+    button.on { background: #7c3aed; border-color: #c4b5fd; color: #fff; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .meta { font-size: 11px; color: #b5abc9; }
+    textarea { width: 100%; height: 74px; background: #14121c; color: #a7f3d0; border: 1px solid #413a5a; font-family: inherit; font-size: 10px; padding: 6px; resize: vertical; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { Show, batch, computed, createStore, effect, h, mount, signal } from '../veract.js';
+
+    const SIZE = 16;
+    const TOTAL = SIZE * SIZE;
+    const PALETTE = [
+      '#14121c', '#ffffff', '#ef4444', '#f97316',
+      '#facc15', '#22c55e', '#14b8a6', '#38bdf8',
+      '#6366f1', '#a855f7', '#ec4899', '#94a3b8'
+    ];
+
+    const store = createStore({
+      name: 'PixelArtStudio',
+      state: {
+        pixels: {
+          initial: Array(TOTAL).fill(0),
+          invariant: (arr) => Array.isArray(arr) && arr.length === TOTAL && arr.every((v) => v >= 0 && v < PALETTE.length)
+        },
+        colorIdx: { initial: 5, invariant: (c) => c >= 0 && c < PALETTE.length },
+        tool: { initial: 'draw', invariant: (t) => t === 'draw' || t === 'fill' || t === 'erase' },
+        mirrorX: { initial: false, invariant: (v) => typeof v === 'boolean' }
+      },
+      actions: {
+        paint: {
+          requires: (_s, i) => Number.isInteger(i) && i >= 0 && i < TOTAL,
+          run: (s, i) => {
+            const next = s.pixels.peek().slice();
+            const targetColor = s.tool.peek() === 'erase' ? 0 : s.colorIdx.peek();
+            if (s.tool.peek() === 'fill') {
+              const orig = next[i];
+              if (orig === targetColor) return;
+              const stack = [i];
+              while (stack.length > 0) {
+                const idx = stack.pop();
+                if (next[idx] !== orig) continue;
+                next[idx] = targetColor;
+                const x = idx % SIZE, y = Math.floor(idx / SIZE);
+                if (x > 0) stack.push(idx - 1);
+                if (x < SIZE - 1) stack.push(idx + 1);
+                if (y > 0) stack.push(idx - SIZE);
+                if (y < SIZE - 1) stack.push(idx + SIZE);
+              }
+            } else {
+              next[i] = targetColor;
+              if (s.mirrorX.peek()) {
+                const x = i % SIZE, y = Math.floor(i / SIZE);
+                next[y * SIZE + (SIZE - 1 - x)] = targetColor;
+              }
+            }
+            s.pixels.set(next);
+          }
+        },
+        clear: {
+          ensures: ({ after }) => after.pixels.every((v) => v === 0),
+          run: (s) => s.pixels.set(Array(TOTAL).fill(0))
+        },
+        setColor: {
+          requires: (_s, c) => c >= 0 && c < PALETTE.length,
+          run: (s, c) => { s.colorIdx.set(c); if (s.tool.peek() === 'erase') s.tool.set('draw'); }
+        },
+        setTool: {
+          requires: (_s, t) => t === 'draw' || t === 'fill' || t === 'erase',
+          run: (s, t) => s.tool.set(t)
+        },
+        toggleMirror: { run: (s) => s.mirrorX.set(!s.mirrorX.peek()) }
+      }
+    });
+
+    // Undo / Redo using veract's built-in store.snapshot() & store.restore()
+    const history = signal([store.snapshot()]);
+    const histIdx = signal(0);
+    const svgOut = signal('');
+    const lastPatches = signal(0);
+    let dragging = false;
+
+    function pushHistory() {
+      const snap = store.snapshot();
+      const base = history.peek().slice(0, histIdx.peek() + 1);
+      base.push(snap);
+      if (base.length > 30) base.shift();
+      batch(() => { history.set(base); histIdx.set(base.length - 1); });
+    }
+
+    function undo() {
+      if (histIdx.peek() <= 0) return;
+      const nextIdx = histIdx.peek() - 1;
+      histIdx.set(nextIdx);
+      store.restore(history.peek()[nextIdx]);
+    }
+
+    function redo() {
+      if (histIdx.peek() >= history.peek().length - 1) return;
+      const nextIdx = histIdx.peek() + 1;
+      histIdx.set(nextIdx);
+      store.restore(history.peek()[nextIdx]);
+    }
+
+    function exportSvg() {
+      const px = store.state.pixels.peek();
+      let rects = '';
+      for (let i = 0; i < TOTAL; i++) {
+        if (px[i] === 0) continue;
+        rects += `<rect x="${i % SIZE}" y="${Math.floor(i / SIZE)}" width="1" height="1" fill="${PALETTE[px[i]]}"/>`;
+      }
+      svgOut.set(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${rects}</svg>`);
+    }
+
+    // 256 per-pixel signals for O(1) painting
+    const cellColors = Array.from({ length: TOTAL }, () => signal(PALETTE[0]));
+    effect(() => {
+      const px = store.state.pixels();
+      let patches = 0;
+      batch(() => {
+        for (let i = 0; i < TOTAL; i++) {
+          const c = PALETTE[px[i]];
+          if (cellColors[i].peek() !== c) { cellColors[i].set(c); patches++; }
+        }
+      });
+      if (patches > 0) lastPatches.set(patches);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (dragging) { dragging = false; pushHistory(); }
+    });
+
+    function App() {
+      const canUndo = computed(() => histIdx() > 0);
+      const canRedo = computed(() => histIdx() < history().length - 1);
+
+      return h('div', { class: 'app' },
+        h('div', { class: 'bar' },
+          h('div', null,
+            h('strong', null, '01 · VERACT PIXEL ART STUDIO'),
+            h('div', { class: 'meta' }, '256 O(1) cell signals · snapshot()/restore() Undo-Redo')
+          ),
+          h('div', { class: 'row' },
+            h('button', { disabled: () => !canUndo(), onClick: undo }, 'UNDO'),
+            h('button', { disabled: () => !canRedo(), onClick: redo }, 'REDO'),
+            h('button', { onClick: () => { store.actions.clear(); pushHistory(); } }, 'CLEAR'),
+            h('button', { onClick: exportSvg }, 'EXPORT SVG')
+          )
+        ),
+        h('div', { class: 'workspace' },
+          h('div', { class: 'canvas-box' },
+            h('div', { class: 'grid' },
+              cellColors.map((colSig, idx) =>
+                h('div', {
+                  class: 'px',
+                  style: () => `background:${colSig()}`,
+                  onMousedown: () => {
+                    dragging = store.state.tool.peek() !== 'fill';
+                    store.actions.paint(idx);
+                    if (!dragging) pushHistory();
+                  },
+                  onMouseenter: () => { if (dragging) store.actions.paint(idx); }
+                })
+              )
+            )
+          ),
+          h('div', { class: 'panel' },
+            h('div', { class: 'meta' }, 'TOOLS'),
+            h('div', { class: 'row' },
+              ['draw', 'fill', 'erase'].map((t) =>
+                h('button', {
+                  class: () => store.state.tool() === t ? 'on' : '',
+                  onClick: () => store.actions.setTool(t)
+                }, t.toUpperCase())
+              )
+            ),
+            h('button', {
+              class: () => store.state.mirrorX() ? 'on' : '',
+              onClick: () => store.actions.toggleMirror()
+            }, () => `MIRROR X: ${store.state.mirrorX() ? 'ON' : 'OFF'}`),
+            h('div', { class: 'meta' }, 'PALETTE'),
+            h('div', { class: 'palette' },
+              PALETTE.map((hex, i) =>
+                h('div', {
+                  class: () => `swatch ${store.state.colorIdx() === i ? 'active' : ''}`,
+                  style: `background:${hex}`,
+                  onClick: () => store.actions.setColor(i)
+                })
+              )
+            ),
+            h('div', { class: 'meta' }, () => `Last DOM patches: ${lastPatches()} / ${TOTAL}`),
+            h('div', { class: 'meta' }, () => `History: ${histIdx() + 1} / ${history().length}`),
+            Show({
+              when: () => svgOut(),
+              children: () => h('textarea', { value: svgOut, readOnly: true })
+            })
+          )
+        )
+      );
+    }
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

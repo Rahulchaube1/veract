@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06 · Veract Rattle Bank & Atomic Rollback Lab</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0f172a; color: #e2e8f0; font-family: "Courier New", monospace; padding: 18px; }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .box { background: #1e293b; border: 2px solid #334155; padding: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    .acct { background: #0f172a; border: 2px solid #475569; padding: 10px; }
+    .amt { font-size: 24px; font-weight: 900; color: #34d399; margin-top: 4px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { font-family: inherit; font-weight: 700; font-size: 12px; background: #334155; color: #f8fafc; border: 2px solid #64748b; padding: 6px 10px; cursor: pointer; }
+    button:hover { background: #475569; }
+    button.danger { background: #991b1b; border-color: #f87171; }
+    button.ok { background: #065f46; border-color: #34d399; }
+    pre { margin: 0; background: #020617; color: #93c5fd; border: 1px solid #334155; padding: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; }
+    .muted { font-size: 11px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { ContractViolationError, createStore, h, mount, signal, verifyStore } from '../veract.js';
+
+    const TOTAL_SUPPLY = 1000;
+
+    function createBank(injectBug = false) {
+      return createStore({
+        name: 'RattleEscrowBank',
+        state: {
+          checking: { initial: 400, invariant: (v) => Number.isInteger(v) && v >= 0 },
+          savings: { initial: 500, invariant: (v) => Number.isInteger(v) && v >= 0 },
+          escrow: { initial: 100, invariant: (v) => Number.isInteger(v) && v >= 0 }
+        },
+        invariants: [
+          {
+            name: 'conservation-of-money',
+            check: (s) =>
+              s.checking + s.savings + s.escrow === TOTAL_SUPPLY ||
+              `Conservation violated! Total=${s.checking + s.savings + s.escrow}, expected ${TOTAL_SUPPLY}`
+          }
+        ],
+        derived: {
+          total: (s) => s.checking() + s.savings() + s.escrow()
+        },
+        actions: {
+          transferToSavings: {
+            requires: (s, amt) => Number.isInteger(amt) && amt > 0 && s.checking >= amt,
+            ensures: ({ before, after, input }) =>
+              after.checking === before.checking - input && after.savings === before.savings + input,
+            run: (s, amt) => {
+              s.checking.update((v) => v - amt);
+              // When bug mode is ON, deducts 1 extra dollar -> triggers atomic rollback!
+              s.savings.update((v) => v + (injectBug && amt > 50 ? amt - 1 : amt));
+            }
+          },
+          lockEscrow: {
+            requires: (s, amt) => Number.isInteger(amt) && amt > 0 && s.savings >= amt,
+            ensures: ({ before, after, input }) => after.escrow === before.escrow + input,
+            run: (s, amt) => {
+              s.savings.update((v) => v - amt);
+              s.escrow.update((v) => v + amt);
+            }
+          },
+          releaseEscrow: {
+            requires: (s, amt) => Number.isInteger(amt) && amt > 0 && s.escrow >= amt,
+            run: (s, amt) => {
+              s.escrow.update((v) => v - amt);
+              s.checking.update((v) => v + amt);
+            }
+          }
+        }
+      });
+    }
+
+    const bugMode = signal(false);
+    const bankSig = signal(createBank(false));
+    const logText = signal('Ready. Try toggling "INJECT $1 LEAK BUG" and transferring $100, or run verifyStore()!');
+
+    function rebuild(bug) {
+      bugMode.set(bug);
+      bankSig.set(createBank(bug));
+      logText.set(bug ? 'Bug injected: transferToSavings(>50) drops $1. Watch atomic rollback & counterexample shrinking!' : 'Clean bank restored.');
+    }
+
+    function runAction(label, fn) {
+      try {
+        fn();
+        logText.set(`✓ ${label} committed cleanly. Total supply still $${bankSig.peek().derived.total()}.`);
+      } catch (err) {
+        if (err instanceof ContractViolationError) {
+          logText.set(`↩ ATOMIC ROLLBACK (${err.code}):\n${err.message}\n\nNotice checking/savings/escrow were NOT corrupted!`);
+        } else throw err;
+      }
+    }
+
+    function runModelCheck() {
+      const report = verifyStore({
+        create: () => createBank(bugMode.peek()),
+        trials: 40,
+        stepsPerTrial: 50,
+        seed: 2026,
+        generators: {
+          transferToSavings: (rng) => rng.int(-20, 200),
+          lockEscrow: (rng) => rng.int(-20, 200),
+          releaseEscrow: (rng) => rng.int(-20, 150)
+        }
+      });
+      logText.set(JSON.stringify(report, null, 2));
+    }
+
+    const App = () => h('div', { class: 'wrap' },
+      h('div', { class: 'box row', style: 'justify-content:space-between' },
+        h('div', null,
+          h('strong', null, '06 · RATTLE CONTRACT BANK & ROLLBACK LAB'),
+          h('div', { class: 'muted' }, 'Global invariant: checking + savings + escrow === $1000')
+        ),
+        h('button', {
+          class: () => bugMode() ? 'danger' : '',
+          onClick: () => rebuild(!bugMode.peek())
+        }, () => bugMode() ? 'BUG MODE: ON ($1 LEAK)' : 'BUG MODE: OFF (CLEAN)')
+      ),
+      h('div', { class: 'grid' },
+        h('div', { class: 'acct' }, h('div', { class: 'muted' }, 'CHECKING'), h('div', { class: 'amt' }, () => `$${bankSig().state.checking()}`)),
+        h('div', { class: 'acct' }, h('div', { class: 'muted' }, 'SAVINGS'), h('div', { class: 'amt' }, () => `$${bankSig().state.savings()}`)),
+        h('div', { class: 'acct' }, h('div', { class: 'muted' }, 'ESCROW'), h('div', { class: 'amt' }, () => `$${bankSig().state.escrow()}`))
+      ),
+      h('div', { class: 'box row' },
+        h('button', { onClick: () => runAction('Transfer $100 -> Savings', () => bankSig.peek().actions.transferToSavings(100)) }, 'TRANSFER $100 → SAVINGS'),
+        h('button', { onClick: () => runAction('Lock $50 -> Escrow', () => bankSig.peek().actions.lockEscrow(50)) }, 'LOCK $50 → ESCROW'),
+        h('button', { onClick: () => runAction('Release $50 -> Checking', () => bankSig.peek().actions.releaseEscrow(50)) }, 'RELEASE $50 → CHECKING'),
+        h('button', { class: 'ok', onClick: runModelCheck }, 'RUN verifyStore() (2,000 STEPS)')
+      ),
+      h('div', { class: 'box' },
+        h('div', { class: 'muted', style: 'margin-bottom:6px' }, () => `INVARIANT TOTAL: $${bankSig().derived.total()} / $${TOTAL_SUPPLY}`),
+        h('pre', null, logText)
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07 · Veract Race-Proof Async Search (createResource)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #111827; color: #f3f4f6; font-family: "Courier New", monospace; padding: 18px; }
+    .wrap { max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .box { background: #1f2937; border: 2px solid #374151; padding: 12px; }
+    input { width: 100%; font-family: inherit; font-size: 14px; background: #0f172a; color: #fff; border: 2px solid #4b5563; padding: 8px 10px; }
+    .item { padding: 7px 9px; border: 1px solid #374151; background: #111827; margin-top: 6px; display: flex; justify-content: space-between; }
+    .log { font-size: 11px; max-height: 170px; overflow-y: auto; background: #090d16; padding: 8px; border: 1px solid #374151; }
+    .aborted { color: #f87171; }
+    .ok { color: #34d399; }
+    .pending { color: #fbbf24; }
+    .muted { font-size: 11px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { Match, Switch, createResource, h, mount, signal } from '../veract.js';
+
+    const CATALOG = [
+      { name: 'veract/reactivity', desc: 'Glitch-free push-pull signals & computed DAG' },
+      { name: 'veract/contracts', desc: 'Rattle-style invariant, requires, ensures + rollback' },
+      { name: 'veract/verify', desc: 'Deterministic seeded model checker + delta shrinking' },
+      { name: 'veract/dom', desc: 'Zero-VDOM direct-DOM renderer + LIS keyed For()' },
+      { name: 'veract/resource', desc: 'AbortController race-condition-proof async primitive' },
+      { name: 'veract/ssr', desc: '1.0 KB zero-DOM renderToString + XSS escapeHtml' },
+      { name: 'veract/errors', desc: 'InfiniteLoopError & ReactiveCycleError guards' }
+    ];
+
+    const query = signal('veract');
+    const netLog = signal([]);
+    let reqSeq = 0;
+
+    function pushLog(cls, msg) {
+      netLog.update((list) => [{ id: ++reqSeq, cls, msg }, ...list.slice(0, 14)]);
+    }
+
+    // Simulated variable-latency API: shorter queries deliberately take LONGER
+    // to prove createResource() aborts stale in-flight requests!
+    const results = createResource(
+      () => query().trim(),
+      (q, { signal: abortSignal }) =>
+        new Promise((resolve, reject) => {
+          const delay = Math.max(120, 950 - q.length * 110);
+          const id = reqSeq + 1;
+          pushLog('pending', `→ REQ #${id} "${q}" (simulated ${delay}ms latency)`);
+
+          const timer = setTimeout(() => {
+            const hits = CATALOG.filter(
+              (c) => c.name.toLowerCase().includes(q.toLowerCase()) || c.desc.toLowerCase().includes(q.toLowerCase())
+            );
+            pushLog('ok', `✓ RES #${id} "${q}" resolved (${hits.length} hits)`);
+            resolve({ query: q, hits, delay });
+          }, delay);
+
+          abortSignal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            pushLog('aborted', `✕ ABORTED stale REQ #${id} "${q}" before race!`);
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        })
+    );
+
+    const App = () => h('div', { class: 'wrap' },
+      h('div', { class: 'box' },
+        h('strong', null, '07 · RACE-PROOF ASYNC SEARCH (createResource)'),
+        h('div', { class: 'muted', style: 'margin:4px 0 8px' }, 'Type fast (e.g. "ssr", "dom", "verify"). Earlier slow requests auto-abort via AbortController!'),
+        h('input', {
+          value: query,
+          placeholder: 'Search veract modules...',
+          onInput: (e) => query.set(e.target.value)
+        })
+      ),
+      h('div', { class: 'box' },
+        h('div', { class: 'muted', style: 'margin-bottom:6px' }, () => `STATUS: ${results.status().toUpperCase()}`),
+        Switch({
+          fallback: h('div', { class: 'muted' }, 'Type a query to search...'),
+          children: [
+            Match({ when: () => results.status() === 'loading', children: h('div', { class: 'pending' }, 'Loading (previous stale requests cancelled)...') }),
+            Match({ when: () => results.status() === 'error', children: h('div', { class: 'aborted' }, 'Request error') }),
+            Match({
+              when: () => results.data(),
+              children: (data) =>
+                h('div', null,
+                  h('div', { class: 'muted' }, () => `Showing ${data.hits.length} results for "${data.query}" (${data.delay}ms):`),
+                  data.hits.length === 0
+                    ? h('div', { class: 'item' }, 'No matches')
+                    : data.hits.map((item) => h('div', { class: 'item' }, h('strong', null, item.name), h('span', { class: 'muted' }, item.desc)))
+                )
+            })
+          ]
+        })
+      ),
+      h('div', { class: 'box' },
+        h('div', { class: 'muted', style: 'margin-bottom:6px' }, 'LIVE ABORTCONTROLLER NETWORK LOG'),
+        h('div', { class: 'log' }, () =>
+          netLog().map((entry) => h('div', { class: entry.cls }, entry.msg))
+        )
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

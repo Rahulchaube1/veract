@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>09 · Veract 8-Step Chiptune Sequencer</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; min-height: 100vh; background: #18141e; color: #f5f3ff; font-family: "Courier New", monospace; padding: 18px; display: flex; justify-content: center; align-items: center; }
+    .box { width: 100%; max-width: 660px; background: #241e2e; border: 3px solid #4c3d66; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .track { display: grid; grid-template-columns: 78px repeat(8, 1fr); gap: 6px; align-items: center; }
+    .pad { aspect-ratio: 1 / 1; background: #14101a; border: 2px solid #4c3d66; cursor: pointer; }
+    .pad.on { background: #a855f7; border-color: #e9d5ff; }
+    .pad.now { outline: 2px solid #38bdf8; }
+    .pad.on.now { background: #38bdf8; }
+    button { font-family: inherit; font-weight: 700; font-size: 12px; background: #3b2f50; color: #f5f3ff; border: 2px solid #6d5894; padding: 6px 10px; cursor: pointer; }
+    button.on { background: #10b981; border-color: #a7f3d0; color: #052e16; }
+    .muted { font-size: 11px; color: #c4b5fd; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { batch, effect, h, mount, onCleanup, signal } from '../veract.js';
+
+    const STEPS = 8;
+    const TRACKS = [
+      { name: 'LEAD C5', type: 'square', freq: 523.25 },
+      { name: 'LEAD G4', type: 'square', freq: 392.0 },
+      { name: 'SNARE', type: 'triangle', freq: 210 },
+      { name: 'KICK', type: 'sine', freq: 95 }
+    ];
+
+    const grid = TRACKS.map(() => Array.from({ length: STEPS }, () => signal(false)));
+    const playing = signal(false);
+    const bpm = signal(130);
+    const playhead = signal(-1);
+
+    // Load a catchy default 8-bit beat
+    function loadBeat(name) {
+      const patterns = {
+        arcade: [
+          [1,0,0,1,0,0,1,0],
+          [0,0,1,0,1,0,0,1],
+          [0,0,1,0,0,0,1,0],
+          [1,0,0,0,1,0,1,0]
+        ],
+        clear: [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]]
+      };
+      const p = patterns[name];
+      batch(() => {
+        for (let t = 0; t < TRACKS.length; t++) {
+          for (let s = 0; s < STEPS; s++) grid[t][s].set(Boolean(p[t][s]));
+        }
+      });
+    }
+    loadBeat('arcade');
+
+    let ctx = null;
+    function triggerNote(track) {
+      try {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = track.type;
+        osc.frequency.setValueAtTime(track.freq, ctx.currentTime);
+        if (track.name === 'KICK') {
+          osc.frequency.exponentialRampToValueAtTime(35, ctx.currentTime + 0.12);
+        }
+        g.gain.setValueAtTime(0.11, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.14);
+      } catch {}
+    }
+
+    effect(() => {
+      if (!playing()) { playhead.set(-1); return; }
+      const stepMs = Math.round((60000 / bpm()) / 2);
+      let cur = 0;
+      const tick = () => {
+        playhead.set(cur);
+        for (let t = 0; t < TRACKS.length; t++) {
+          if (grid[t][cur].peek()) triggerNote(TRACKS[t]);
+        }
+        cur = (cur + 1) % STEPS;
+      };
+      tick();
+      const id = setInterval(tick, stepMs);
+      onCleanup(() => clearInterval(id));
+    });
+
+    const App = () => h('div', { class: 'box' },
+      h('div', { class: 'row' },
+        h('div', null,
+          h('strong', null, '09 · VERACT 8-BIT CHIPTUNE SEQUENCER'),
+          h('div', { class: 'muted' }, 'Fine-grained pad signals + effect/onCleanup clock · Zero re-renders')
+        ),
+        h('div', { class: 'row' },
+          h('button', { class: () => playing() ? 'on' : '', onClick: () => playing.update((p) => !p) }, () => playing() ? '■ STOP' : '▶ PLAY'),
+          h('button', { onClick: () => loadBeat('arcade') }, 'PRESET'),
+          h('button', { onClick: () => loadBeat('clear') }, 'CLEAR')
+        )
+      ),
+      h('div', { class: 'row muted' },
+        h('span', null, () => `BPM: ${bpm()}`),
+        h('input', { type: 'range', min: 70, max: 200, value: bpm, onInput: (e) => bpm.set(Number(e.target.value)) })
+      ),
+      TRACKS.map((track, ti) =>
+        h('div', { class: 'track' },
+          h('span', { class: 'muted' }, track.name),
+          grid[ti].map((padSig, si) =>
+            h('div', {
+              class: () => `pad ${padSig() ? 'on' : ''} ${playhead() === si ? 'now' : ''}`,
+              onClick: () => padSig.update((v) => !v)
+            })
+          )
+        )
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

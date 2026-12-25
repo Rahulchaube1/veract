@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 · Veract Win95 Minesweeper</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; min-height: 100vh; background: #008080; font-family: "Courier New", monospace; display: flex; justify-content: center; align-items: center; padding: 16px; }
+    .win { background: #c0c0c0; border-top: 3px solid #fff; border-left: 3px solid #fff; border-right: 3px solid #404040; border-bottom: 3px solid #404040; padding: 8px; width: 100%; max-width: 360px; }
+    .titlebar { background: #000080; color: #fff; font-weight: 700; font-size: 12px; padding: 4px 6px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .hud { display: flex; justify-content: space-between; align-items: center; padding: 6px; margin-bottom: 8px; border-top: 2px solid #808080; border-left: 2px solid #808080; border-right: 2px solid #fff; border-bottom: 2px solid #fff; }
+    .led { background: #000; color: #ff2222; font-weight: 900; font-size: 18px; padding: 2px 6px; min-width: 52px; text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(10, 1fr); border-top: 3px solid #808080; border-left: 3px solid #808080; border-right: 3px solid #fff; border-bottom: 3px solid #fff; }
+    .cell { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; cursor: pointer; background: #c0c0c0; border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #808080; border-bottom: 2px solid #808080; }
+    .cell.open { border: 1px solid #808080; background: #bdbdbd; }
+    .cell.mine { background: #ef4444; color: #000; }
+    .n1 { color: #0000ff; } .n2 { color: #008000; } .n3 { color: #ff0000; } .n4 { color: #000080; } .n5 { color: #800000; }
+    button { font-family: inherit; font-weight: 700; font-size: 12px; background: #c0c0c0; border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #404040; border-bottom: 2px solid #404040; padding: 4px 8px; cursor: pointer; }
+    button:active { border-top: 2px solid #404040; border-left: 2px solid #404040; border-right: 2px solid #fff; border-bottom: 2px solid #fff; }
+    .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; color: #000; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { ContractViolationError, createRng, createStore, h, mount, signal, verifyStore } from '../veract.js';
+
+    const N = 10, TOTAL = N * N, MINES = 14;
+
+    function neighbors(i) {
+      const x = i % N, y = Math.floor(i / N), out = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < N && ny >= 0 && ny < N) out.push(ny * N + nx);
+      }
+      return out;
+    }
+
+    function createMineStore(seed = 1995) {
+      const rng = createRng(seed);
+      const mines = new Set();
+      while (mines.size < MINES) mines.add(rng.int(0, TOTAL - 1));
+      const mineArr = Array.from({ length: TOTAL }, (_, i) => mines.has(i));
+      const adj = Array.from({ length: TOTAL }, (_, i) => neighbors(i).filter((n) => mineArr[n]).length);
+
+      return createStore({
+        name: 'VeractMinesweeper',
+        state: {
+          revealed: { initial: Array(TOTAL).fill(false), invariant: (a) => a.length === TOTAL },
+          flagged: { initial: Array(TOTAL).fill(false), invariant: (a) => a.length === TOTAL },
+          status: { initial: 'playing', invariant: (s) => s === 'playing' || s === 'won' || s === 'lost' }
+        },
+        invariants: [
+          {
+            name: 'revealed-never-flagged',
+            check: (s) => s.revealed.every((r, i) => !(r && s.flagged[i]))
+          },
+          {
+            name: 'flags-within-mine-budget',
+            check: (s) => s.flagged.filter(Boolean).length <= MINES
+          }
+        ],
+        derived: {
+          flagsLeft: (s) => MINES - s.flagged().filter(Boolean).length,
+          mines: () => mineArr,
+          adj: () => adj
+        },
+        actions: {
+          reveal: {
+            requires: (s, i) => s.status === 'playing' && i >= 0 && i < TOTAL && !s.revealed[i] && !s.flagged[i],
+            run: (s, i) => {
+              const rev = s.revealed.peek().slice();
+              const flg = s.flagged.peek().slice();
+              if (mineArr[i]) {
+                for (let k = 0; k < TOTAL; k++) if (mineArr[k]) { rev[k] = true; flg[k] = false; }
+                s.flagged.set(flg);
+                s.revealed.set(rev);
+                s.status.set('lost');
+                return;
+              }
+              const stack = [i];
+              while (stack.length > 0) {
+                const cur = stack.pop();
+                if (rev[cur] || flg[cur]) continue;
+                rev[cur] = true;
+                if (adj[cur] === 0) for (const nb of neighbors(cur)) if (!rev[nb]) stack.push(nb);
+              }
+              s.revealed.set(rev);
+              const safeOpened = rev.filter((r, idx) => r && !mineArr[idx]).length;
+              if (safeOpened === TOTAL - MINES) s.status.set('won');
+            }
+          },
+          toggleFlag: {
+            requires: (s, i) => {
+              if (s.status !== 'playing' || i < 0 || i >= TOTAL || s.revealed[i]) return false;
+              const curFlags = s.flagged.filter(Boolean).length;
+              if (!s.flagged[i] && curFlags >= MINES) return 'No flags left';
+              return true;
+            },
+            run: (s, i) => {
+              const next = s.flagged.peek().slice();
+              next[i] = !next[i];
+              s.flagged.set(next);
+            }
+          }
+        }
+      });
+    }
+
+    let seed = 1995;
+    const gameSig = signal(createMineStore(seed));
+    const flagMode = signal(false);
+    const verifyMsg = signal('');
+
+    function safe(fn) {
+      try { fn(); } catch (e) { if (!(e instanceof ContractViolationError)) throw e; }
+    }
+
+    function runVerify() {
+      const r = verifyStore({
+        create: () => createMineStore(1995),
+        trials: 30,
+        stepsPerTrial: 50,
+        seed: 1995,
+        generators: {
+          reveal: (rng) => rng.int(0, TOTAL - 1),
+          toggleFlag: (rng) => rng.int(0, TOTAL - 1)
+        }
+      });
+      verifyMsg.set(r.passed ? `PASS (${r.actionsExecuted} ok, ${r.durationMs.toFixed(1)}ms)` : 'FAIL');
+    }
+
+    const App = () => h('div', { class: 'win' },
+      h('div', { class: 'titlebar' }, h('span', null, '04 · VERACT MINESWEEPER.EXE'), h('span', null, '95')),
+      h('div', { class: 'hud' },
+        h('div', { class: 'led' }, () => String(gameSig().derived.flagsLeft()).padStart(3, '0')),
+        h('button', { onClick: () => { seed += 7; gameSig.set(createMineStore(seed)); } },
+          () => gameSig().state.status() === 'lost' ? '😵 NEW' : gameSig().state.status() === 'won' ? '😎 WIN' : '🙂 NEW'
+        ),
+        h('button', { onClick: () => flagMode.update((m) => !m) }, () => flagMode() ? '🚩 FLAG' : '⛏ DIG')
+      ),
+      h('div', { class: 'grid' },
+        Array.from({ length: TOTAL }, (_, i) =>
+          h('div', {
+            class: () => {
+              const g = gameSig();
+              const rev = g.state.revealed()[i];
+              if (!rev) return 'cell';
+              if (g.derived.mines()[i]) return 'cell open mine';
+              const a = g.derived.adj()[i];
+              return `cell open ${a > 0 ? 'n' + a : ''}`;
+            },
+            onClick: () => {
+              const g = gameSig.peek();
+              safe(() => flagMode.peek() ? g.actions.toggleFlag(i) : g.actions.reveal(i));
+            },
+            onContextmenu: (e) => { e.preventDefault(); safe(() => gameSig.peek().actions.toggleFlag(i)); }
+          }, () => {
+            const g = gameSig();
+            if (g.state.flagged()[i]) return '🚩';
+            if (!g.state.revealed()[i]) return '';
+            if (g.derived.mines()[i]) return '💣';
+            const a = g.derived.adj()[i];
+            return a === 0 ? '' : String(a);
+          })
+        )
+      ),
+      h('div', { class: 'foot' },
+        h('button', { onClick: runVerify }, 'verifyStore()'),
+        h('span', null, () => verifyMsg() || 'Right-click to flag')
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>

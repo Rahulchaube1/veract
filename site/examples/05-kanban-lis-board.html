@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 · Veract Keyed LIS Kanban (WIP Contracts)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #14171f; color: #e5e7eb; font-family: "Courier New", monospace; padding: 18px; }
+    .wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .bar { background: #1e2330; border: 2px solid #374151; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+    .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 680px) { .cols { grid-template-columns: 1fr; } }
+    .col { background: #1e2330; border: 2px solid #374151; padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 8px; }
+    .card { background: #11151d; border: 1px solid #4b5563; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    input { font-family: inherit; background: #11151d; color: #fff; border: 2px solid #4b5563; padding: 5px 8px; }
+    button { font-family: inherit; font-size: 11px; font-weight: 700; background: #2d3748; color: #e5e7eb; border: 1px solid #6b7280; padding: 4px 8px; cursor: pointer; }
+    button:hover { background: #4a5568; }
+    .err { background: #450a0a; border: 2px solid #dc2626; color: #fca5a5; padding: 8px 10px; font-size: 12px; }
+    .muted { font-size: 11px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <a href="./index.html" style="position:fixed;top:10px;left:10px;z-index:99;font-family:Courier New,monospace;font-size:11px;font-weight:700;padding:4px 8px;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid #475569;text-decoration:none;">← All Examples</a>
+  <div id="app"></div>
+  <script type="module">
+    import { ContractViolationError, For, Show, createStore, h, mount, signal } from '../veract.js';
+
+    const WIP_LIMIT = 3;
+    let nextId = 5;
+
+    const board = createStore({
+      name: 'KanbanLIS',
+      state: {
+        tasks: {
+          initial: [
+            { id: 1, title: 'Ship Zero-VDOM For()', col: 'done', prio: 1 },
+            { id: 2, title: 'Enforce WIP <= 3 invariant', col: 'doing', prio: 2 },
+            { id: 3, title: 'Test LIS minimal DOM moves', col: 'doing', prio: 1 },
+            { id: 4, title: 'Write 10 veract demos', col: 'todo', prio: 3 }
+          ],
+          invariant: (list) => new Set(list.map((t) => t.id)).size === list.length
+        }
+      },
+      invariants: [
+        {
+          name: 'wip-limit-max-3',
+          check: (s) =>
+            s.tasks.filter((t) => t.col === 'doing').length <= WIP_LIMIT ||
+            `WIP limit violated! DOING column cannot exceed ${WIP_LIMIT} tasks (atomic rollback applied).`
+        }
+      ],
+      actions: {
+        add: {
+          requires: (_s, title) => typeof title === 'string' && title.trim().length > 0,
+          run: (s, title) => {
+            s.tasks.update((list) => [...list, { id: nextId++, title: title.trim(), col: 'todo', prio: 2 }]);
+          }
+        },
+        move: {
+          requires: (s, { id, col }) => s.tasks.some((t) => t.id === id) && ['todo', 'doing', 'done'].includes(col),
+          run: (s, { id, col }) => {
+            s.tasks.update((list) => list.map((t) => (t.id === id ? { ...t, col } : t)));
+          }
+        },
+        reverseOrder: {
+          run: (s) => s.tasks.update((list) => list.slice().reverse())
+        },
+        remove: {
+          run: (s, id) => s.tasks.update((list) => list.filter((t) => t.id !== id))
+        }
+      }
+    });
+
+    const draft = signal('');
+    const alertMsg = signal('');
+
+    function tryMove(id, col) {
+      alertMsg.set('');
+      try {
+        board.actions.move({ id, col });
+      } catch (err) {
+        if (err instanceof ContractViolationError) alertMsg.set(err.message);
+        else throw err;
+      }
+    }
+
+    function Column(colKey, label) {
+      return h('div', { class: 'col' },
+        h('div', { class: 'row', style: 'justify-content:space-between' },
+          h('strong', null, label),
+          h('span', { class: 'muted' }, () => {
+            const c = board.state.tasks().filter((t) => t.col === colKey).length;
+            return colKey === 'doing' ? `${c}/${WIP_LIMIT} MAX` : `${c}`;
+          })
+        ),
+        For({
+          each: () => board.state.tasks().filter((t) => t.col === colKey),
+          key: (item) => item.id,
+          fallback: h('div', { class: 'muted' }, 'Empty'),
+          children: (item) =>
+            h('div', { class: 'card' },
+              h('div', null, () => `#${item().id} ${item().title}`),
+              h('div', { class: 'row' },
+                colKey !== 'todo' ? h('button', { onClick: () => tryMove(item().id, 'todo') }, '← TODO') : null,
+                colKey !== 'doing' ? h('button', { onClick: () => tryMove(item().id, 'doing') }, 'DOING') : null,
+                colKey !== 'done' ? h('button', { onClick: () => tryMove(item().id, 'done') }, 'DONE →') : null,
+                h('button', { onClick: () => board.actions.remove(item().id) }, '×')
+              )
+            )
+        })
+      );
+    }
+
+    const App = () => h('div', { class: 'wrap' },
+      h('div', { class: 'bar' },
+        h('div', null,
+          h('strong', null, '05 · KEYED LIS KANBAN BOARD'),
+          h('div', { class: 'muted' }, 'For() LIS keyed reconciler + WIP<=3 atomic rollback invariant')
+        ),
+        h('div', { class: 'row' },
+          h('input', {
+            placeholder: 'New task...',
+            value: draft,
+            onInput: (e) => draft.set(e.target.value),
+            onKeydown: (e) => {
+              if (e.key === 'Enter' && draft.peek().trim()) {
+                board.actions.add(draft.peek());
+                draft.set('');
+              }
+            }
+          }),
+          h('button', { onClick: () => { if (draft.peek().trim()) { board.actions.add(draft.peek()); draft.set(''); } } }, '+ ADD'),
+          h('button', { onClick: () => board.actions.reverseOrder() }, '⇅ REVERSE (LIS)')
+        )
+      ),
+      Show({ when: alertMsg, children: (m) => h('div', { class: 'err' }, m) }),
+      h('div', { class: 'cols' },
+        Column('todo', 'TODO'),
+        Column('doing', 'DOING (WIP ≤ 3)'),
+        Column('done', 'DONE')
+      )
+    );
+
+    mount(() => h(App, null), document.getElementById('app'));
+  </script>
+</body>
+</html>
